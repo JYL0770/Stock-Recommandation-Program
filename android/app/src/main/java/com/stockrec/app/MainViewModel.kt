@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
 
@@ -78,10 +79,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     var myFeatures: Map<String, FeatureSeries> = emptyMap()
         private set
     private var myJob: Job? = null
+    private val symbolsMutex = kotlinx.coroutines.sync.Mutex()
 
     init {
         reload(force = false)
         _state.update { st -> st.copy(myStocks = st.settings.myStocks.mapNotNull(::parseKey)) }
+        evaluateMyStocks()
     }
 
     // ------------------------------------------------------------ 내 주식 평가
@@ -94,7 +97,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** 검색용 전체 종목 목록 (국내·해외) 준비 */
     fun loadSymbols() {
         if (_state.value.mySymbols.size == Region.entries.size) return
-        viewModelScope.launch {
+        viewModelScope.launch { ensureSymbols() }
+    }
+
+    private suspend fun ensureSymbols() = symbolsMutex.withLock {
+        if (_state.value.mySymbols.size == Region.entries.size) return@withLock
+        run {
             val m = withContext(Dispatchers.IO) { Region.entries.associateWith { repo.symbols(it) } }
             _state.update { it.copy(mySymbols = m) }
             // 이름이 아직 없는 종목은 목록에서 이름·시장 채우기
@@ -153,6 +161,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (only == null) myJob?.cancel()
         val job = viewModelScope.launch {
             prev?.join()
+            ensureSymbols()   // 국내 종목의 시장(코스피/코스닥) 확인용
             val idx = withContext(Dispatchers.IO) {
                 targets.map { it.region }.distinct().associateWith { r ->
                     repo.fetchIndexes(r).associate { it.info.ticker to BuyZone.index(it.info.ticker, it, width) }
