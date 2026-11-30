@@ -74,7 +74,14 @@ fun DetailScreen(
         Text("${last.date} 기준", style = MaterialTheme.typography.labelSmall)
 
         if (buyZone != null) {
-            SectionTitle(if (buyZone.buy) "매수권 판정 · 4개 차트 모두 충족" else "매수권 판정 · ${buyZone.nOk}/4 충족")
+            SectionTitle("종합 판정")
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                VerdictBadge(buyZone.verdict)
+                Spacer(Modifier.width(10.dp))
+                Text("매수권 조건 ${buyZone.nOk}/4", style = MaterialTheme.typography.bodyMedium)
+            }
+            Text(verdictReason(buyZone), style = MaterialTheme.typography.bodySmall, color = verdictColor(buyZone.verdict),
+                modifier = Modifier.padding(vertical = 6.dp))
             CheckBadges(buyZone)
             Spacer(Modifier.height(12.dp))
             buyZone.channels[com.stockrec.core.Check.STOCK_DAILY]?.let { ChannelChart(it, "종목 일봉") }

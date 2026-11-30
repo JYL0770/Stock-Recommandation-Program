@@ -100,7 +100,7 @@ fun BuyZoneScreen(
                 }
             }
             Text(
-                "상승 추세의 저점을 가장 많이 잇는 지지선과 그 위 평행선 사이에 마지막 종가가 있으면 그 차트는 매수권입니다. " +
+                "상승 추세의 저점을 가장 많이 잇는 지지선과 그 위 평행선 사이에 마지막 봉의 종가와 저가가 모두 있으면 그 차트는 매수권입니다. " +
                     "종목 일봉·주봉과 지수 일봉·주봉, 4개 차트가 모두 매수권이어야 추천합니다.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -265,14 +265,15 @@ fun CheckBadges(r: BuyZoneResult) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 for (c in row) {
                     val ok = r.ok(c)
+                    val sell = r.sell(c)
                     Box(
                         Modifier.weight(1f).clip(RoundedCornerShape(6.dp))
-                            .background(if (ok) OkGreen.copy(alpha = 0.12f) else MaterialTheme.colorScheme.surfaceVariant)
+                            .background(when { ok -> OkGreen.copy(alpha = 0.12f); sell -> SellBlue.copy(alpha = 0.12f); else -> MaterialTheme.colorScheme.surfaceVariant })
                             .padding(horizontal = 8.dp, vertical = 4.dp),
                     ) {
-                        Text("${if (ok) "✓" else "✗"} ${c.label} · ${statusText(r.channels[c])}",
+                        Text("${if (ok) "✓" else if (sell) "▼" else "✗"} ${c.label} · ${statusText(r.channels[c])}",
                             style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                            color = if (ok) OkGreen else MaterialTheme.colorScheme.onSurfaceVariant)
+                            color = when { ok -> OkGreen; sell -> SellBlue; else -> MaterialTheme.colorScheme.onSurfaceVariant })
                     }
                 }
             }

@@ -27,6 +27,8 @@ data class Settings(
     val usOtc: Boolean = true,          // 장외시장 (OTC·핑크시트)
     val usCustom: List<String> = emptyList(),
     val trendWidth: Double = 0.10,      // 추세선 채널 폭: 상단선 = 지지선 × (1 + 폭)
+    /** 내 주식: "KR:005930", "US:AAPL" 형식 */
+    val myStocks: List<String> = emptyList(),
 ) {
     /** 이 값이 바뀌면 시세를 다시 받아야 함 (지역별로 따로 캐시) */
     fun universeKey(r: Region = region) = when (r) {
@@ -51,6 +53,7 @@ class SettingsStore(context: Context) {
             usLarge = p.getBoolean("usLarge", d.usLarge),
             usOtc = p.getBoolean("usOtc", d.usOtc),
             usCustom = list("usCustom"),
+            myStocks = list("myStocks"),
             trendWidth = Math.round(p.getFloat("trendWidth", d.trendWidth.toFloat()) * 100) / 100.0,
         )
     }
@@ -67,6 +70,7 @@ class SettingsStore(context: Context) {
             .putBoolean("usOtc", s.usOtc)
             .putString("usCustom", s.usCustom.joinToString(","))
             .putFloat("trendWidth", s.trendWidth.toFloat())
+            .putString("myStocks", s.myStocks.joinToString(","))
             .apply()
     }
 }

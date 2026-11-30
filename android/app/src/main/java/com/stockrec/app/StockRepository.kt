@@ -139,6 +139,31 @@ class StockRepository(context: Context) {
         LoadResult(ok + indexes, failed, now, false, note, scan)
     }
 
+    // ------------------------------------------------------------ 내 주식 평가용
+    /** 종목 검색 목록 (서버 스캔의 전체 종목 목록, 하루 캐시). 실패 시 기본 목록 */
+    fun symbols(r: Region): List<StockInfo> {
+        val f = File(dir(r), "_symbols.json")
+        if (f.exists() && System.currentTimeMillis() - f.lastModified() < 24 * 60 * 60 * 1000L) {
+            runCatching { ScanSummary.fromJson(f.readText()).symbols }.getOrNull()?.takeIf { it.isNotEmpty() }?.let { return it }
+        }
+        val fresh = runCatching { downloadScan(r) }.getOrNull()?.takeIf { it.symbols.isNotEmpty() }
+        if (fresh != null) {
+            runCatching { f.writeText(fresh.copy(candidates = emptyList()).toJson()) }
+            return fresh.symbols
+        }
+        runCatching { ScanSummary.fromJson(f.readText()).symbols }.getOrNull()?.takeIf { it.isNotEmpty() }?.let { return it }
+        return if (r == Region.KR) Universe.DEFAULT else (Universe.US_LARGE + Universe.US_OTC).map { StockInfo(it, it, "US") }
+    }
+
+    /** 한 종목 일봉 (국내: 네이버 / 해외: Yahoo) */
+    fun fetchOne(r: Region, ticker: String): StockSeries =
+        if (r == Region.KR) naver.fetchDaily(ticker, KR_HISTORY_DAYS) else yahoo.fetchDaily(ticker, US_HISTORY_DAYS)
+
+    /** 지역 지수 일봉 */
+    fun fetchIndexes(r: Region): List<StockSeries> = indexesOf(r).mapNotNull { (code, name) ->
+        runCatching { fetchOne(r, code) }.getOrNull()?.let { StockSeries(StockInfo(code, name, INDEX_MARKET), it.bars) }
+    }
+
     private fun downloadScan(r: Region): ScanSummary {
         val conn = java.net.URL(SCAN_URL.format(r.name.lowercase())).openConnection() as java.net.HttpURLConnection
         try {

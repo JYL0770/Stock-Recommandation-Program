@@ -36,7 +36,15 @@ swipe; shot 04b_us_stock_detail_scrolled 2
 launch --es region us --es open 'IDX:^GSPC';            shot 05_us_index_sp500 12
 launch --es region us --es tab settings;                shot 06_us_settings 6
 
-# 3) 데모
+# 3) 내 주식 평가 (국내·해외 섞어서)
+launch --es tab my --es my 'KR:005930,KR:033780,KR:000660,US:AAPL,US:JNJ,US:NSRGY'
+shot 09a_my_20s 25
+shot 09b_my_45s 20
+swipe; shot 09c_my_scrolled 2
+launch --es tab my --es open 033780;                    shot 10_my_detail 15
+applog logcat_my
+
+# 4) 데모
 launch --es region us --ez demo true;                   shot 07_us_demo 15
 launch --es region kr --ez demo true;                   shot 08_kr_demo 15
 applog logcat_demo

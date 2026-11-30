@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Star
@@ -37,11 +38,14 @@ import com.stockrec.app.ui.BuyZoneScreen
 import com.stockrec.app.ui.DetailScreen
 import com.stockrec.app.ui.HelpScreen
 import com.stockrec.app.ui.IndexDetailScreen
+import com.stockrec.app.ui.MyStockScreen
+import com.stockrec.app.ui.isForeign
 import com.stockrec.app.ui.PriceFormat
 import com.stockrec.app.ui.SettingsScreen
 
 enum class Tab(val label: String, val icon: ImageVector) {
     RECOMMEND("추천", Icons.Filled.Star),
+    MY("내 주식", Icons.Filled.Person),
     SETTINGS("설정", Icons.Filled.Settings),
     HELP("도움말", Icons.Filled.Info),
 }
@@ -59,6 +63,7 @@ class MainActivity : ComponentActivity() {
                 Region.entries.firstOrNull { it.name.equals(r, true) }?.let { reg -> vm.updateSettings { it.copy(region = reg) } }
             }
             if (ex?.getBoolean("demo") == true) vm.forceDemoSession()
+            ex?.getString("my")?.let { vm.addMyKeys(it.split(',')) }
         }
         val startTab = ex?.getString("tab")?.let { t -> Tab.entries.firstOrNull { it.name.equals(t, true) } } ?: Tab.RECOMMEND
         val startOpen = ex?.getString("open")
@@ -85,9 +90,11 @@ fun App(vm: MainViewModel, startTab: Tab, startOpen: String?) {
         }
     }
 
-    val detail = openTicker?.let { vm.features[it] }
+    val detail = openTicker?.let { vm.features[it] ?: vm.myFeatures[it] }
     val indexDetail = openTicker?.takeIf { it.startsWith("IDX:") }?.let { state.indexes[it.removePrefix("IDX:")] }
     val inDetail = detail != null || indexDetail != null
+    // 상세 화면은 그 종목의 시장에 맞춰 가격 표시 (내 주식은 국내·해외가 섞일 수 있음)
+    if (detail != null) PriceFormat.foreign = isForeign(detail.info.market)
     BackHandler(enabled = inDetail) { openTicker = null }
     BackHandler(enabled = !inDetail && tab != Tab.RECOMMEND) { tab = Tab.RECOMMEND }
 
@@ -98,7 +105,7 @@ fun App(vm: MainViewModel, startTab: Tab, startOpen: String?) {
                     Column {
                         Text(
                             detail?.info?.name ?: indexDetail?.let { "${it.series.info.name} 지수" }
-                                ?: if (tab == Tab.RECOMMEND) "주식 추천" else tab.label,
+                                ?: when (tab) { Tab.RECOMMEND -> "주식 추천"; Tab.MY -> "내 주식 평가"; else -> tab.label },
                             maxLines = 1, overflow = TextOverflow.Ellipsis,
                         )
                         if (!inDetail && tab == Tab.RECOMMEND) {
@@ -146,7 +153,7 @@ fun App(vm: MainViewModel, startTab: Tab, startOpen: String?) {
         },
     ) { padding ->
         if (detail != null) {
-            DetailScreen(detail, vm.buyZoneFor(detail.info.ticker), padding)
+            DetailScreen(detail, vm.buyZoneFor(detail.info.ticker) ?: vm.myResultFor(detail.info.ticker), padding)
             return@Scaffold
         }
         if (indexDetail != null) {
@@ -161,6 +168,16 @@ fun App(vm: MainViewModel, startTab: Tab, startOpen: String?) {
                 onOpen = { openTicker = it },
                 onRetry = { vm.reload(force = true) },
                 onUseDemo = { vm.updateSettings { it.copy(source = DataSource.DEMO) } },
+                contentPadding = padding,
+            )
+            Tab.MY -> MyStockScreen(
+                state,
+                onLoadSymbols = vm::loadSymbols,
+                search = { q -> vm.searchSymbols(q) },
+                onAdd = vm::addMyStock,
+                onRemove = vm::removeMyStock,
+                onRefresh = { vm.evaluateMyStocks() },
+                onOpen = { openTicker = it },
                 contentPadding = padding,
             )
             Tab.SETTINGS -> SettingsScreen(
