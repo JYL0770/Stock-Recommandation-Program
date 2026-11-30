@@ -60,10 +60,22 @@ val BuyRed = Color(0xFFE53935)
 val SellBlue = Color(0xFF1E6FD9)
 private val HoldGray = Color(0xFF757575)
 
+private val WeakBuy = Color(0xFFF08A80)
+private val WeakSell = Color(0xFF7FAEEA)
+
 fun verdictColor(v: Verdict) = when (v) {
-    Verdict.BUY -> BuyRed
-    Verdict.SELL -> SellBlue
+    Verdict.STRONG_BUY -> BuyRed
+    Verdict.WEAK_BUY -> WeakBuy
     Verdict.HOLD -> HoldGray
+    Verdict.WEAK_SELL -> WeakSell
+    Verdict.STRONG_SELL -> SellBlue
+}
+
+/** 배지 위 글자색 (연한 배경은 진한 글자) */
+fun verdictTextColor(v: Verdict) = when (v) {
+    Verdict.WEAK_BUY -> Color(0xFF7A1F17)
+    Verdict.WEAK_SELL -> Color(0xFF0D2F5E)
+    else -> Color.White
 }
 
 private val US_MARKETS = setOf("NYSE", "NASDAQ", "OTC", "US")
@@ -78,13 +90,15 @@ fun fmtPriceOf(x: Double, market: String): String = when {
 }
 
 /** 종합 판정 이유 */
-fun verdictReason(r: BuyZoneResult): String = when (r.verdict) {
-    Verdict.BUY -> "종목·지수의 일봉·주봉 4개 차트 모두 종가와 저가가 추세선 채널 안에 있습니다."
-    Verdict.SELL -> listOf(Check.STOCK_DAILY, Check.STOCK_WEEKLY).filter { r.sell(it) }
-        .joinToString(", ") { it.label } + "에서 종가와 저가가 모두 지지선 아래로 내려갔습니다."
-    Verdict.HOLD -> {
-        val missing = Check.entries.filterNot { r.ok(it) }
-        "매수권 조건 ${4 - missing.size}/4 충족 · 미충족: " + missing.joinToString(", ") { "${it.label} ${statusText(r.channels[it])}" }
+fun verdictReason(r: BuyZoneResult): String {
+    fun others(cs: List<Check>) = cs.joinToString(", ") { "${it.label} ${statusText(r.channels[it])}" }
+    val idx = listOf(Check.INDEX_DAILY, Check.INDEX_WEEKLY)
+    return when (r.verdict) {
+        Verdict.STRONG_BUY -> "종목·지수의 일봉·주봉 4개 차트 모두 종가와 저가가 추세선 채널 안에 있습니다."
+        Verdict.WEAK_BUY -> "종목 일봉·주봉은 종가와 저가가 채널 안이지만 지수가 조건 미충족 (${others(idx.filterNot { r.ok(it) })})."
+        Verdict.STRONG_SELL -> "종목·지수의 일봉·주봉 4개 차트 모두 종가와 저가가 지지선 아래로 내려갔습니다."
+        Verdict.WEAK_SELL -> "종목 일봉·주봉 모두 종가와 저가가 지지선 아래로 내려갔습니다 (지수: ${others(idx)})."
+        Verdict.HOLD -> "종목 일봉·주봉 상태가 엇갈립니다 · " + others(listOf(Check.STOCK_DAILY, Check.STOCK_WEEKLY))
     }
 }
 
@@ -118,8 +132,10 @@ fun MyStockScreen(
         item {
             Text(
                 "보유·관심 종목을 추가하면 추세선 채널로 평가합니다.\n" +
-                    "• 매수권: 종목·지수의 일봉·주봉 4개 차트 모두 마지막 봉의 종가·저가가 채널 안\n" +
-                    "• 매도권: 종목 일봉 또는 주봉에서 종가·저가가 모두 지지선 아래\n" +
+                    "• 강 매수권: 종목·지수의 일봉·주봉 4개 차트 모두 마지막 봉의 종가·저가가 채널 안\n" +
+                    "• 약 매수권: 종목 일봉·주봉 모두 종가·저가가 채널 안 (지수는 미충족)\n" +
+                    "• 강 매도권: 4개 차트 모두 종가·저가가 지지선 아래\n" +
+                    "• 약 매도권: 종목 일봉·주봉 모두 종가·저가가 지지선 아래\n" +
                     "• 관망: 그 외",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -173,8 +189,8 @@ fun MyStockScreen(
         if (state.myStocks.isNotEmpty()) {
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    val buy = state.myStocks.count { it.result?.verdict == Verdict.BUY }
-                    val sell = state.myStocks.count { it.result?.verdict == Verdict.SELL }
+                    val buy = state.myStocks.count { it.result?.verdict?.isBuy == true }
+                    val sell = state.myStocks.count { it.result?.verdict?.isSell == true }
                     Text("내 주식 ${state.myStocks.size}개 · 매수권 $buy · 매도권 $sell", fontWeight = FontWeight.Bold,
                         modifier = Modifier.weight(1f))
                     OutlinedButton(onClick = onRefresh, enabled = state.myStocks.none { it.loading }) { Text("다시 평가") }
@@ -256,7 +272,7 @@ fun VerdictBadge(v: Verdict) {
     Box(
         Modifier.clip(RoundedCornerShape(8.dp)).background(verdictColor(v)).padding(horizontal = 12.dp, vertical = 6.dp),
     ) {
-        Text(v.label, color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall)
+        Text(v.label, color = verdictTextColor(v), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall)
     }
 }
 

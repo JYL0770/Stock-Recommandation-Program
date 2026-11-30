@@ -161,7 +161,18 @@ data class IndexState(val market: String, val series: StockSeries, val daily: Ch
     val ok get() = daily?.ok == true && weekly?.ok == true
 }
 
-enum class Verdict(val label: String) { BUY("매수권"), SELL("매도권"), HOLD("관망") }
+/**
+ * 종합 판정
+ *  강 매수권: 종목 일봉·주봉 + 지수 일봉·주봉 4개 모두 매수권 / 약 매수권: 종목 일봉·주봉 모두 매수권
+ *  강 매도권: 4개 모두 매도권(종가·저가 지지선 아래)          / 약 매도권: 종목 일봉·주봉 모두 매도권
+ */
+enum class Verdict(val label: String, val isBuy: Boolean = false, val isSell: Boolean = false) {
+    STRONG_BUY("강 매수권", isBuy = true),
+    WEAK_BUY("약 매수권", isBuy = true),
+    HOLD("관망"),
+    WEAK_SELL("약 매도권", isSell = true),
+    STRONG_SELL("강 매도권", isSell = true),
+}
 
 data class BuyZoneResult(
     val info: StockInfo,
@@ -176,10 +187,14 @@ data class BuyZoneResult(
     val stockOk get() = ok(Check.STOCK_DAILY) && ok(Check.STOCK_WEEKLY)
     fun sell(c: Check) = channels[c]?.sell == true
 
-    /** 종합 판정: 4개 차트 모두 매수권 → 매수권 / 종목 일봉·주봉 중 하나라도 매도권 → 매도권 / 그 외 관망 */
+    /** 종목 일봉·주봉 모두 매도권 */
+    val stockSell get() = sell(Check.STOCK_DAILY) && sell(Check.STOCK_WEEKLY)
+
     val verdict: Verdict get() = when {
-        buy -> Verdict.BUY
-        sell(Check.STOCK_DAILY) || sell(Check.STOCK_WEEKLY) -> Verdict.SELL
+        buy -> Verdict.STRONG_BUY
+        stockOk -> Verdict.WEAK_BUY
+        Check.entries.all(::sell) -> Verdict.STRONG_SELL
+        stockSell -> Verdict.WEAK_SELL
         else -> Verdict.HOLD
     }
 }

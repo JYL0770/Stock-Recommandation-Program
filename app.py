@@ -138,15 +138,16 @@ with tab_trend:
         if ev["n_ok"] < 2 and not ev["stock_ok"]:
             continue
         sd, sw = ev["channels"]["stock_daily"], ev["channels"]["stock_weekly"]
-        rows.append({"종목": label(t), "판정": "매수권" if ev["buy"] else f"{ev['n_ok']}/4",
+        rows.append({"종목": label(t), "판정": ev["verdict"],
                      **{CHECK_LABELS[k]: "✅" if ev["ok"][k] else "❌" for k in CHECKS},
                      "일봉 지지선": sd and sd["support"], "주봉 지지선": sw and sw["support"], "_t": t, "_n": ev["n_ok"]})
     if not rows:
         st.info("조건을 만족하는 종목이 없습니다.")
     else:
         tv = pd.DataFrame(rows).sort_values("_n", ascending=False)
-        n_buy = int((tv["판정"] == "매수권").sum())
-        st.subheader(f"매수권 {n_buy}종목" + ("" if n_buy else " — 아래는 일부 조건만 충족한 참고 목록"))
+        n_buy = int((tv["판정"] == "강 매수권").sum())
+        n_weak = int((tv["판정"] == "약 매수권").sum())
+        st.subheader(f"강 매수권 {n_buy}종목 · 약 매수권 {n_weak}종목")
         st.dataframe(tv.drop(columns=["_t", "_n"]), hide_index=True, width="stretch", column_config={
             "일봉 지지선": st.column_config.NumberColumn(format="%,d"), "주봉 지지선": st.column_config.NumberColumn(format="%,d")})
         pick = st.selectbox("차트 보기", tv["_t"].tolist(), format_func=label)

@@ -72,19 +72,22 @@
     "from_recent_high": -0.2404650847063159
    },
    "n_ok": 0,
-   "buy": false
+   "buy": false,
+   "verdict": "관망"
   },
   "900010": {
    "weekly": null,
    "daily": null,
    "n_ok": 1,
-   "buy": false
+   "buy": false,
+   "verdict": "관망"
   },
   "900020": {
    "weekly": null,
    "daily": null,
    "n_ok": 1,
-   "buy": false
+   "buy": false,
+   "verdict": "관망"
   },
   "900030": {
    "weekly": {
@@ -108,7 +111,8 @@
     "from_recent_high": -0.2075471698113207
    },
    "n_ok": 0,
-   "buy": false
+   "buy": false,
+   "verdict": "약 매도권"
   },
   "900040": {
    "weekly": {
@@ -132,7 +136,8 @@
     "from_recent_high": -0.28980477223427337
    },
    "n_ok": 2,
-   "buy": false
+   "buy": false,
+   "verdict": "관망"
   },
   "900050": {
    "weekly": null,
@@ -147,7 +152,8 @@
     "from_recent_high": -0.1681639986932375
    },
    "n_ok": 1,
-   "buy": false
+   "buy": false,
+   "verdict": "관망"
   },
   "900060": {
    "weekly": {
@@ -171,7 +177,8 @@
     "from_recent_high": -0.26235469448584203
    },
    "n_ok": 1,
-   "buy": false
+   "buy": false,
+   "verdict": "관망"
   },
   "900070": {
    "weekly": {
@@ -195,13 +202,15 @@
     "from_recent_high": -0.1173228639015147
    },
    "n_ok": 1,
-   "buy": false
+   "buy": false,
+   "verdict": "관망"
   },
   "900080": {
    "weekly": null,
    "daily": null,
    "n_ok": 1,
-   "buy": false
+   "buy": false,
+   "verdict": "관망"
   },
   "900090": {
    "weekly": {
@@ -225,13 +234,15 @@
     "from_recent_high": -0.05033700476738456
    },
    "n_ok": 1,
-   "buy": false
+   "buy": false,
+   "verdict": "관망"
   },
   "900100": {
    "weekly": null,
    "daily": null,
    "n_ok": 1,
-   "buy": false
+   "buy": false,
+   "verdict": "관망"
   },
   "900110": {
    "weekly": null,
@@ -246,19 +257,22 @@
     "from_recent_high": -0.08888155129975384
    },
    "n_ok": 1,
-   "buy": false
+   "buy": false,
+   "verdict": "관망"
   },
   "900120": {
    "weekly": null,
    "daily": null,
    "n_ok": 0,
-   "buy": false
+   "buy": false,
+   "verdict": "관망"
   },
   "900130": {
    "weekly": null,
    "daily": null,
    "n_ok": 1,
-   "buy": false
+   "buy": false,
+   "verdict": "관망"
   },
   "900140": {
    "weekly": {
@@ -282,13 +296,15 @@
     "from_recent_high": -0.21269177126917715
    },
    "n_ok": 2,
-   "buy": false
+   "buy": false,
+   "verdict": "관망"
   },
   "900150": {
    "weekly": null,
    "daily": null,
    "n_ok": 0,
-   "buy": false
+   "buy": false,
+   "verdict": "관망"
   },
   "900160": {
    "weekly": null,
@@ -303,13 +319,15 @@
     "from_recent_high": -0.2108950356323227
    },
    "n_ok": 1,
-   "buy": false
+   "buy": false,
+   "verdict": "관망"
   },
   "900170": {
    "weekly": null,
    "daily": null,
    "n_ok": 1,
-   "buy": false
+   "buy": false,
+   "verdict": "관망"
   },
   "900180": {
    "weekly": {
@@ -324,7 +342,8 @@
    },
    "daily": null,
    "n_ok": 0,
-   "buy": false
+   "buy": false,
+   "verdict": "관망"
   },
   "900190": {
    "weekly": null,
@@ -339,7 +358,8 @@
     "from_recent_high": -0.18064182194616973
    },
    "n_ok": 1,
-   "buy": false
+   "buy": false,
+   "verdict": "관망"
   },
   "900200": {
    "weekly": null,
@@ -354,7 +374,8 @@
     "from_recent_high": -0.31533101045296164
    },
    "n_ok": 1,
-   "buy": false
+   "buy": false,
+   "verdict": "관망"
   },
   "900210": {
    "weekly": {
@@ -378,7 +399,8 @@
     "from_recent_high": -0.0771911674371989
    },
    "n_ok": 0,
-   "buy": false
+   "buy": false,
+   "verdict": "관망"
   },
   "900220": {
    "weekly": null,
@@ -393,7 +415,8 @@
     "from_recent_high": -0.08766308079652096
    },
    "n_ok": 1,
-   "buy": false
+   "buy": false,
+   "verdict": "관망"
   },
   "900230": {
    "weekly": null,
@@ -408,7 +431,8 @@
     "from_recent_high": -0.05834704467788887
    },
    "n_ok": 1,
-   "buy": false
+   "buy": false,
+   "verdict": "관망"
   },
   "900240": {
    "weekly": {
@@ -432,7 +456,8 @@
     "from_recent_high": -0.10848968976407203
    },
    "n_ok": 0,
-   "buy": false
+   "buy": false,
+   "verdict": "약 매도권"
   }
  }
 }

@@ -121,6 +121,7 @@ class TrendTest {
             checkChannel("${s.info.ticker} 일봉", r.channels[Check.STOCK_DAILY], e.getValue("daily"))
             assertEquals(e.getValue("n_ok").jsonPrimitive.int, r.nOk, s.info.ticker)
             assertEquals(e.getValue("buy").jsonPrimitive.content.toBoolean(), r.buy, s.info.ticker)
+            assertEquals(e.getValue("verdict").jsonPrimitive.content, r.verdict.label, s.info.ticker)
             if (r.channels[Check.STOCK_DAILY] != null) daily++
             if (r.channels[Check.STOCK_WEEKLY] != null) weekly++
         }

@@ -78,7 +78,7 @@ fun DetailScreen(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 VerdictBadge(buyZone.verdict)
                 Spacer(Modifier.width(10.dp))
-                Text("매수권 조건 ${buyZone.nOk}/4", style = MaterialTheme.typography.bodyMedium)
+                Text("매수권 차트 ${buyZone.nOk}/4", style = MaterialTheme.typography.bodyMedium)
             }
             Text(verdictReason(buyZone), style = MaterialTheme.typography.bodySmall, color = verdictColor(buyZone.verdict),
                 modifier = Modifier.padding(vertical = 6.dp))

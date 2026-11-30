@@ -99,7 +99,7 @@ def main():
         ev = evaluate(g, idx_ch[markets[t]])
         out["stocks"][t] = {"weekly": ch_json(ev["channels"]["stock_weekly"]),
                             "daily": ch_json(ev["channels"]["stock_daily"]),
-                            "n_ok": ev["n_ok"], "buy": ev["buy"]}
+                            "n_ok": ev["n_ok"], "buy": ev["buy"], "verdict": ev["verdict"]}
     (OUT / "expected_trend.json").write_text(json.dumps(out, ensure_ascii=False, indent=1))
     print("주봉 채널", sum(v["weekly"] is not None for v in out["stocks"].values()), "일봉 채널",
           sum(v["daily"] is not None for v in out["stocks"].values()), "/", len(out["stocks"]),

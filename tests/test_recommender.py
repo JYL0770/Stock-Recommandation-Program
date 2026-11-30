@@ -130,3 +130,26 @@ def test_buy_zone_requires_all_four():
     ev = evaluate(_series("A", [1.0] * 10), (None, None))  # 데이터 부족 → 모두 미충족
     assert not ev["buy"] and ev["n_ok"] == 0
     assert fit_channel(good)["status"] == STATUS_IN
+
+
+def test_verdict_levels():
+    from recommender.trendline import (VERDICT_HOLD, VERDICT_STRONG_BUY, VERDICT_STRONG_SELL, VERDICT_WEAK_BUY,
+                                       VERDICT_WEAK_SELL, evaluate)
+    import recommender.trendline as tl
+
+    def ch(status):
+        return {"status": status}
+    orig = tl.channels_of
+    try:
+        for stock, idx, expected in [
+            ((STATUS_IN, STATUS_IN), (STATUS_IN, STATUS_IN), VERDICT_STRONG_BUY),
+            ((STATUS_IN, STATUS_IN), (None, STATUS_SELL), VERDICT_WEAK_BUY),
+            ((STATUS_SELL, STATUS_SELL), (STATUS_SELL, STATUS_SELL), VERDICT_STRONG_SELL),
+            ((STATUS_SELL, STATUS_SELL), (STATUS_IN, STATUS_IN), VERDICT_WEAK_SELL),
+            ((STATUS_SELL, STATUS_IN), (STATUS_SELL, STATUS_SELL), VERDICT_HOLD),
+        ]:
+            tl.channels_of = lambda d, w=0.10, s=stock: tuple(ch(x) if x else None for x in s)
+            ev = evaluate(None, tuple(ch(x) if x else None for x in idx))
+            assert ev["verdict"] == expected, (stock, idx, ev["verdict"])
+    finally:
+        tl.channels_of = orig

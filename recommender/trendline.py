@@ -168,6 +168,16 @@ def channels_of(daily: pd.DataFrame, width: float = 0.10) -> tuple[dict | None, 
             fit_channel(weekly(daily), replace(WEEKLY, width=width)))
 
 
+# 종합 판정
+#  강 매수권: 종목 일봉·주봉 + 지수 일봉·주봉 4개 모두 매수권   / 약 매수권: 종목 일봉·주봉 모두 매수권
+#  강 매도권: 4개 모두 매도권(종가·저가 지지선 아래)           / 약 매도권: 종목 일봉·주봉 모두 매도권
+VERDICT_STRONG_BUY = "강 매수권"
+VERDICT_WEAK_BUY = "약 매수권"
+VERDICT_HOLD = "관망"
+VERDICT_WEAK_SELL = "약 매도권"
+VERDICT_STRONG_SELL = "강 매도권"
+
+
 def passes(ch: dict | None) -> bool:
     return ch is not None and ch["status"] == STATUS_IN
 
@@ -179,8 +189,21 @@ def evaluate(stock_daily: pd.DataFrame, index_channels: tuple[dict | None, dict 
     chs = {"stock_daily": sd, "stock_weekly": sw,
            "index_daily": index_channels[0], "index_weekly": index_channels[1]}
     ok = {k: passes(v) for k, v in chs.items()}
-    return {"channels": chs, "ok": ok, "n_ok": sum(ok.values()), "buy": all(ok.values()),
-            "stock_ok": ok["stock_daily"] and ok["stock_weekly"]}
+    sell = {k: v is not None and v["status"] == STATUS_SELL for k, v in chs.items()}
+    stock_ok = ok["stock_daily"] and ok["stock_weekly"]
+    stock_sell = sell["stock_daily"] and sell["stock_weekly"]
+    if all(ok.values()):
+        verdict = VERDICT_STRONG_BUY
+    elif stock_ok:
+        verdict = VERDICT_WEAK_BUY
+    elif all(sell.values()):
+        verdict = VERDICT_STRONG_SELL
+    elif stock_sell:
+        verdict = VERDICT_WEAK_SELL
+    else:
+        verdict = VERDICT_HOLD
+    return {"channels": chs, "ok": ok, "sell": sell, "n_ok": sum(ok.values()), "buy": all(ok.values()),
+            "stock_ok": stock_ok, "verdict": verdict}
 
 
 def make_index(daily: pd.DataFrame, tickers) -> pd.DataFrame:

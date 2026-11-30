@@ -44,12 +44,12 @@ def main():
         for m, (d, w) in idx.items():
             print(f"  {m}: 일봉 {d['status'] if d else '추세선 없음'} / 주봉 {w['status'] if w else '추세선 없음'}")
         buy = tv[tv["buy"]] if not tv.empty else tv
-        print(f"\n[매수권] 종목 일봉·주봉 + 지수 일봉·주봉 4개 모두 충족: {len(buy)}종목")
+        print(f"\n[강 매수권] 종목 일봉·주봉 + 지수 일봉·주봉 4개 모두 매수권: {len(buy)}종목")
         for i, r in enumerate(buy.itertuples(), 1):
             print(f"{i:>3}. {r.ticker} {r.name:<12} 현재 {r.close:>10,.0f} | 일봉 지지 {r.d_support:>10,.0f} | 주봉 지지 {r.w_support:>10,.0f}")
         part = tv[(~tv["buy"]) & tv["ok_stock_daily"] & tv["ok_stock_weekly"]] if not tv.empty else tv
         if len(part):
-            print(f"\n(참고) 종목 조건은 충족, 지수 조건 미충족: {', '.join(part['name'])}")
+            print(f"\n[약 매수권] 종목 일봉·주봉만 매수권 (지수 미충족): {', '.join(part['name'])}")
         if a.csv:
             tv.to_csv(a.csv, index=False, encoding="utf-8-sig")
         return

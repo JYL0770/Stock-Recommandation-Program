@@ -60,7 +60,7 @@ import kotlin.math.roundToInt
 val ChannelRed = Color(0xFFE53935)
 private val OkGreen = Color(0xFF2E7D32)
 
-private enum class BzFilter(val label: String) { BUY("매수권 (4/4)"), STOCK("종목 조건 충족") }
+private enum class BzFilter(val label: String) { BUY("강 매수권"), STOCK("약 매수권") }
 
 private val INDEX_NAMES = (BuyZone.KR_INDEXES + BuyZone.US_INDEXES).toMap()
 
@@ -101,7 +101,7 @@ fun BuyZoneScreen(
             }
             Text(
                 "상승 추세의 저점을 가장 많이 잇는 지지선과 그 위 평행선 사이에 마지막 봉의 종가와 저가가 모두 있으면 그 차트는 매수권입니다. " +
-                    "종목 일봉·주봉과 지수 일봉·주봉, 4개 차트가 모두 매수권이어야 추천합니다.",
+                    "종목·지수의 일봉·주봉 4개 차트가 모두 매수권이면 강 매수권, 종목 일봉·주봉만 매수권이면 약 매수권입니다.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -141,7 +141,7 @@ fun BuyZoneScreen(
         }
         if (filter == BzFilter.STOCK && stockOnly.isNotEmpty()) {
             item {
-                Text("※ 종목 일봉·주봉은 매수권이지만 지수 조건을 만족하지 못해 추천에서 제외된 종목입니다 (참고용).",
+                Text("※ 약 매수권: 종목 일봉·주봉은 매수권이지만 지수 일봉·주봉이 조건을 만족하지 못한 종목입니다.",
                     style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
             }
         }
@@ -177,7 +177,8 @@ private fun LoadStatus(state: UiState, onRetry: () -> Unit, onUseDemo: () -> Uni
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         LabeledValue("기준일", state.asOf?.toString() ?: "-")
                         LabeledValue("분석 종목", state.scan?.let { "%,d".format(it.analyzed) } ?: "${state.nStocks}")
-                        LabeledValue("매수권", if (state.buyZoneComputing) "계산 중" else "${state.buyZone.count { it.buy }}")
+                        LabeledValue("강 / 약 매수권", if (state.buyZoneComputing) "계산 중"
+                            else "${state.buyZone.count { it.buy }} / ${state.buyZone.count { it.stockOk && !it.buy }}")
                     }
                     val src = if (state.settings.source == DataSource.DEMO) "데모(가상) 데이터" else "${state.settings.region.source} 시세"
                     val time = state.fetchedAt?.let { SimpleDateFormat("MM/dd HH:mm", Locale.KOREA).format(Date(it)) } ?: ""
@@ -205,10 +206,10 @@ private fun EmptyExplanation(buyTab: Boolean, state: UiState, nStockOnly: Int) {
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             if (!buyTab) {
-                Text("종목 일봉·주봉을 모두 만족하는 종목이 없습니다.", fontWeight = FontWeight.Bold)
+                Text("약 매수권 종목(종목 일봉·주봉 모두 매수권)이 없습니다.", fontWeight = FontWeight.Bold)
                 return@Column
             }
-            Text("오늘은 4개 조건을 모두 만족하는 종목이 없습니다.", fontWeight = FontWeight.Bold)
+            Text("오늘은 강 매수권(4개 차트 모두 충족) 종목이 없습니다.", fontWeight = FontWeight.Bold)
             val bad = StockRepository.indexesOf(state.settings.region).map { it.first }.filter { state.indexes[it]?.ok != true }
             if (bad.isNotEmpty()) {
                 Text("지수 조건 미충족: " + bad.joinToString(", ") { code ->
@@ -220,7 +221,7 @@ private fun EmptyExplanation(buyTab: Boolean, state: UiState, nStockOnly: Int) {
                     style = MaterialTheme.typography.bodySmall)
             }
             if (nStockOnly > 0) {
-                Text("종목 차트 조건만 충족한 종목 ${nStockOnly}개는 위 '종목 조건 충족'에서 볼 수 있습니다.",
+                Text("종목 일봉·주봉만 충족한 약 매수권 ${nStockOnly}개는 위 '약 매수권'에서 볼 수 있습니다.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
             }
         }
@@ -295,8 +296,8 @@ private fun ResultCard(r: BuyZoneResult, onClick: () -> Unit) {
                 }
                 Column(horizontalAlignment = Alignment.End) {
                     Text(fmtPrice(r.close), fontWeight = FontWeight.Bold)
-                    Text(if (r.buy) "매수권" else "${r.nOk}/4 충족", fontWeight = FontWeight.Bold,
-                        color = if (r.buy) ChannelRed else MaterialTheme.colorScheme.onSurfaceVariant,
+                    Text(r.verdict.label, fontWeight = FontWeight.Bold,
+                        color = verdictColor(r.verdict),
                         style = MaterialTheme.typography.labelMedium)
                 }
             }
@@ -390,7 +391,7 @@ fun IndexDetailScreen(st: IndexState, contentPadding: PaddingValues) {
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Text(fmtIndex(st.series.bars.last().close), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-        Text(if (st.ok) "지수 조건 충족 (일봉·주봉 모두 매수권)" else "지수 조건 미충족 → 이 시장 종목은 추천되지 않음",
+        Text(if (st.ok) "지수 조건 충족 (일봉·주봉 모두 매수권)" else "지수 조건 미충족 → 이 시장 종목은 최대 약 매수권",
             color = if (st.ok) OkGreen else MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
         st.daily?.let { ChannelChart(it, "일봉") } ?: NoChannelChart("일봉", st.series.bars.takeLast(250))
         st.weekly?.let { ChannelChart(it, "주봉") }
