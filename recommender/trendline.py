@@ -1,53 +1,62 @@
-"""상승 추세선 채널 → 매수권 판정 (종목 일봉·주봉 + 지수 일봉·주봉 4개 차트 모두 충족).
+"""추세선 채널 → 매수권/매도권 판정 (종목 일봉·주봉 + 지수 일봉·주봉).
 
-차트에 손으로 긋는 방식을 옮겼습니다.
-  1) 하단선(지지선): 상승 추세 중 스윙 저점을 가장 많이 잇는 우상향 직선.
-     - 추세선 시작부터 최근 조정 직전까지 종가가 선 아래로 '허용폭' 넘게 내려간 적이 없어야 함
-     - 연 20% 이상 오르는 선, 저점 접점 3회 이상
-     - 허용폭 = max(선 값의 3%, 차트 높이(기간 최고가-최저가)의 2%) → 눈으로 '닿아 보이는' 정도
-  2) 상단선: 하단선과 평행, 현재 하단선 값의 10% 위 (조정 가능)
-  3) 마지막 봉의 종가와 저가가 모두 하단선 ~ 상단선 사이면 그 차트는 '매수권',
-     종가와 저가가 모두 하단선 아래면 '매도권'
-
-매수권 = 종목 일봉, 종목 주봉, 지수 일봉, 지수 주봉 네 차트가 모두 매수권일 때.
-가격 축은 일반 증권사 차트처럼 선형이며, 두 선은 같은 기울기(평행)입니다.
+사용자가 차트에 긋는 방식을 그대로 옮겼습니다 (가격 축은 선형, 모든 선은 같은 기울기).
+  1) 지지선: '과거 최저가'와 '최근 최저가'를 잇는 선
+     - 과거 최저가: 최근 저점까지 이은 선이 중간 가격을 뚫지 않는 가장 오래된 저점
+  2) 평행선: 과거 최저가 바로 앞(주봉 8주 / 일봉 20일)의 최고가를 지나는 같은 기울기 선
+     → 지지선 ~ 평행선 = 기본 채널
+  3) 과거 → 현재로 진행하며 선을 관리
+     - 규칙1: 가격이 지지선 아래로 내려가도 반등(저점 확정) 전에는 선을 바꾸지 않고 기울기 그대로 연장.
+              반등하면 과거 최저가 ↔ 반등 저점으로 다시 긋기
+     - 규칙2: 가격이 맨 위 선 위로 올라간 뒤 꺾여 내려오면(고점 확정) 같은 기울기 선을 그 고점에 하나 더 긋기
+       → 추가된 선은 위에서부터 1차, 2차, … 매수·매도 기준선
+  4) 판정 (마지막 봉 기준)
+     - 기본 채널: 종가·저가 모두 지지선~평행선 사이 → 매수권, 종가가 지지선 아래 → 매도권
+     - i차 선: 그 선 위에서 종가·저가가 버티면 i차 매수권,
+               그 선을 종가로 깨고 아직 반등하지 않았으면 i차 매도권
 """
 from __future__ import annotations
 
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 
 import numpy as np
 import pandas as pd
 
 STATUS_IN = "매수권"
 STATUS_TOUCH = "지지선 걸침"   # 종가는 채널 안, 저가가 지지선 아래
-STATUS_SELL = "매도권"         # 종가·저가 모두 지지선 아래
+STATUS_SELL = "매도권"         # 종가가 지지선 아래 (저가도 아래)
 STATUS_BELOW = STATUS_SELL     # (이전 이름 호환)
 STATUS_ABOVE = "채널 위"
 
 
+def tier_label(kind: str, tier: int) -> str:
+    """i차 선 판정 이름: kind = 'buy' | 'sell' | 'touch'"""
+    return f"{tier}차 " + {"buy": "매수권", "sell": "매도권", "touch": "걸침"}[kind]
+
+
+def is_buy_status(s: str | None) -> bool:
+    return s is not None and (s == STATUS_IN or s.endswith("차 매수권"))
+
+
+def is_sell_status(s: str | None) -> bool:
+    return s is not None and (s == STATUS_SELL or s.endswith("차 매도권"))
+
+
 @dataclass(frozen=True)
 class ChannelParams:
-    lookback: int = 156             # 사용할 최근 봉 수
-    pivot_k: int = 3                # 좌우 k봉보다 낮으면 스윙 저점
-    recent: int = 8                 # 최근 n봉은 '조정 구간'으로 보고 추세선 유지 검사에서 제외
-    min_gap: int = 6                # 추세선을 정하는 두 저점 사이 최소 간격
-    min_span: int = 26              # 추세선 시작 ~ 현재 최소 기간
-    min_rise: float = 0.3           # 추세선 시작 → 현재 지지선 값 최소 상승률
-    min_trend_per_year: float = 0.2 # 지지선 기울기: 현재 값 대비 연 20% 이상
+    lookback: int = 156       # 과거 최저가를 찾는 최근 봉 수 (주봉 3년)
+    recent: int = 8           # 처음 선을 정할 때 '최근 최저가'를 찾는 범위
+    prior: int = 8            # 과거 최저가 직전 최고가를 찾는 범위
+    min_span: int = 26        # 과거 최저가 ~ 최근 최저가 최소 간격
+    confirm: int = 3          # 저점·고점 확정: 이후 n봉 동안 더 낮은(높은) 값이 없으면 확정
+    tol_rel: float = 0.03     # 지지선이 가격을 '뚫는지' 판단 허용폭: 선 값의 3%
+    tol_chart: float = 0.02   #   또는 차트 높이의 2% 중 큰 값
     bars_per_year: int = 52
-    tol_rel: float = 0.03           # 허용폭: 선 값의 3%
-    tol_chart: float = 0.02         #        또는 차트 높이의 2% 중 큰 값
-    min_touches: int = 3
-    width: float = 0.10             # 상단선 = 하단선 × (1 + width)
-    pullback: int = 26              # '최근 고점' 기준 기간
+    pullback: int = 26        # '최근 고점' 기준 기간
 
 
-# 주봉: 최근 3년, 반년 이상 이어진 추세
 WEEKLY = ChannelParams()
-# 일봉: 최근 1년, 3개월 이상 이어진 추세
-DAILY = ChannelParams(lookback=250, pivot_k=5, recent=10, min_gap=10, min_span=60, min_rise=0.1,
-                      bars_per_year=252, pullback=120)
+DAILY = ChannelParams(lookback=250, recent=20, prior=20, min_span=60, confirm=5, bars_per_year=252, pullback=120)
 
 
 def weekly(daily: pd.DataFrame) -> pd.DataFrame:
@@ -64,95 +73,150 @@ def weekly(daily: pd.DataFrame) -> pd.DataFrame:
     })
 
 
+def _past_low(low, high, n, start, p):
+    """과거 최저가 / 처음 최근 최저가 / 직전 최고가 인덱스"""
+    chart_tol = p.tol_chart * (high[start:].max() - low[start:].min())
+    r0 = n - p.recent + int(np.argmin(low[n - p.recent:]))
+    for i in range(start, r0 - p.min_span + 1):
+        if low[i] >= low[r0]:
+            continue
+        if i > 0 and low[i] > low[i - 1]:
+            continue
+        if i < n - 1 and low[i] > low[i + 1]:
+            continue
+        slope = (low[r0] - low[i]) / (r0 - i)
+        line = low[i] + slope * (np.arange(i, r0 + 1) - i)
+        tol = np.maximum(p.tol_rel * line, chart_tol)
+        if (low[i:r0 + 1] < line - tol).any():
+            continue
+        h0 = max(0, i - p.prior)
+        if h0 == i:
+            return None
+        return i, h0 + int(np.argmax(high[h0:i]))
+    return None
+
+
 def fit_channel(bars: pd.DataFrame, p: ChannelParams = WEEKLY) -> dict | None:
     """봉(일봉 또는 주봉) → 채널 정보 dict (추세선이 없으면 None)"""
-    w = bars.sort_values("date").tail(p.lookback).reset_index(drop=True)
+    w = bars.sort_values("date").tail(p.lookback + p.prior).reset_index(drop=True)
     n = len(w)
-    if n < p.min_span + p.recent:
+    start = max(0, n - p.lookback)
+    if n - start < p.min_span + p.recent:
         return None
     low = w["low"].to_numpy(float)
+    high = w["high"].to_numpy(float)
     close = w["close"].to_numpy(float)
-    chart_tol = p.tol_chart * (w["high"].max() - w["low"].min())
+    found = _past_low(low, high, n, start, p)
+    if found is None:
+        return None
+    a, hi = found
+    k = p.confirm
 
-    def tol(v):
-        return np.maximum(p.tol_rel * v, chart_tol)
+    def piv_low(q, t):
+        return q > a and low[q] <= low[max(a, q - k):q].min() and low[q] <= low[q + 1:t + 1].min()
 
-    k = p.pivot_k
-    end = n - p.recent
-    pivots = [i for i in range(k, n - k)
-              if low[i] < low[i - k:i].min() and low[i] <= low[i + 1:i + k + 1].min()]
-    cand = [i for i in pivots if i < end]
+    def piv_high(q, t):
+        return q > a and high[q] >= high[max(a, q - k):q].max() and high[q] >= high[q + 1:t + 1].max()
 
-    best = None
-    for ai, a in enumerate(cand):
-        if n - 1 - a < p.min_span:
+    anchors = [(hi, high[hi])]
+    r = None
+    slope = None
+    broken = False
+    for t in range(a + 1, n):
+        q = t - k
+        pl = piv_low(q, t)
+        ph = piv_high(q, t)
+        if slope is None:                       # 첫 지지선: 과거 최저가 다음 첫 확정 저점
+            if pl and q - a >= p.min_span and low[q] > low[a]:
+                r = q
+                slope = (low[r] - low[a]) / (r - a)
             continue
-        for b in cand[ai + 1:]:
-            if b - a < p.min_gap:
-                continue
-            slope = (low[b] - low[a]) / (b - a)
-            if slope <= 0:
-                continue
-            sup_now = low[a] + slope * (n - 1 - a)
-            if sup_now / low[a] - 1 < p.min_rise or slope * p.bars_per_year / sup_now < p.min_trend_per_year:
-                continue
-            line = low[a] + slope * (np.arange(a, end) - a)
-            if (close[a:end] < line - tol(line)).any():
-                continue
-            touches = 0
-            for q in pivots:
-                if a <= q < end:
-                    lq = low[a] + slope * (q - a)
-                    if abs(low[q] - lq) <= tol(lq):
-                        touches += 1
-            if touches < p.min_touches:
-                continue
-            key = (touches, sup_now)
-            if best is None or key > best[0]:
-                best = (key, a, b, slope, touches)
-    if best is None:
+        if low[t] < low[a] + slope * (t - a):  # 규칙1: 지지선 아래 → 반등 전까지 연장만
+            broken = True
+        if pl and broken and q > r:             # 규칙1: 반등 → 다시 긋기
+            if low[q] <= low[a]:
+                return None                     # 과거 최저가까지 무너짐 → 추세 끝
+            r = q
+            slope = (low[r] - low[a]) / (r - a)
+            broken = False
+        if ph and q > r:                        # 규칙2: 맨 위 선 돌파 후 꺾임 → 선 추가
+            lq = low[a] + slope * (q - a)
+            top = max(lq + h - (low[a] + slope * (i - a)) for i, h in anchors)
+            if high[q] > top:
+                anchors.append((q, high[q]))
+    if slope is None:
         return None
 
-    _, a, b, slope, touches = best
-    sup = low[a] + slope * (n - 1 - a)
-    upper = sup * (1 + p.width)
-    c = close[-1]
-    lo = low[-1]
-    # 마지막 봉의 종가·저가 기준: 둘 다 채널 안 → 매수권, 둘 다 지지선 아래 → 매도권
-    if c > upper:
-        status = STATUS_ABOVE
-    elif c < sup:
+    def L(t):
+        return low[a] + slope * (t - a)
+
+    t_now = n - 1
+    offsets = sorted(h - L(i) for i, h in anchors)        # 오름차순: [기본 평행선, 추가선…]
+    sup = L(t_now)
+    upper = sup + offsets[0]
+    extras = [sup + o for o in sorted(offsets[1:], reverse=True)]   # 위에서부터 1차, 2차, …
+    extra_offsets = sorted(offsets[1:], reverse=True)
+    c, lo = close[-1], low[-1]
+
+    def broke_without_rebound(off):
+        """가장 최근에 이 선을 종가로 깨고 내려온 뒤 아직 반등(저점 확정) 없음?"""
+        tb = None
+        for t in range(n - 1, a, -1):
+            if close[t] < L(t) + off and close[t - 1] >= L(t - 1) + off:
+                tb = t
+                break
+        if tb is None:
+            return False
+        for q in range(tb, n - k):
+            if low[q] <= low[max(0, q - k):q].min() and low[q] <= low[q + 1:q + k + 1].min():
+                return False
+        return True
+
+    tier = 0
+    if c < sup:
         status = STATUS_SELL
-    elif lo >= sup:
-        status = STATUS_IN
+    elif c <= upper:
+        status = STATUS_IN if lo >= sup else STATUS_TOUCH
+    elif not extras or c >= extras[0]:
+        status = STATUS_ABOVE
     else:
-        status = STATUS_TOUCH
+        # c 가 들어 있는 구간: lower(j) <= c < extras[j-1]
+        j = next(j for j in range(1, len(extras) + 1) if c >= (extras[j] if j < len(extras) else upper))
+        if broke_without_rebound(extra_offsets[j - 1]):
+            status, tier = tier_label("sell", j), j
+        elif j < len(extras):
+            status, tier = (tier_label("buy", j + 1) if lo >= extras[j] else tier_label("touch", j + 1)), j + 1
+        else:
+            status = STATUS_ABOVE
     recent_high = close[-p.pullback:].max()
     return {
         "status": status,
+        "tier": tier,
         "close": c,
-        "support": sup,                                 # 하단선 (지지선)
-        "upper": upper,                                 # 상단선
-        "position": (c - sup) / (upper - sup),          # 0=하단선, 1=상단선
-        "touches": touches,
-        "start_date": w["date"].iloc[a],
-        "pivot2_date": w["date"].iloc[b],
+        "support": sup,                                 # 지지선
+        "upper": upper,                                 # 기본 평행선
+        "extras": extras,                               # 추가선 (위에서부터 1차, 2차, …)
+        "start_date": w["date"].iloc[a],                # 과거 최저가 날짜
+        "pivot2_date": w["date"].iloc[r],               # 최근 최저가 날짜
         "trend_per_year": slope * p.bars_per_year / sup,
         "recent_high": recent_high,
         "from_recent_high": c / recent_high - 1,
         # 차트용: support(t) = start_low + slope*(t-a)  (t = 봉 인덱스)
-        "_a": a, "_slope": slope, "_start_low": low[a], "_offset": upper - sup, "_bars": w,
+        "_a": a, "_r": r, "_slope": slope, "_start_low": low[a], "_offsets": offsets, "_anchors": anchors, "_bars": w,
     }
 
 
 def channel_lines(ch: dict) -> pd.DataFrame:
-    """차트용: 봉 + 하단선/상단선 값"""
+    """차트용: 봉 + 지지선/기본 평행선/추가선 값"""
     w = ch["_bars"]
     t = np.arange(len(w))
+    first = min([ch["_a"]] + [i for i, _ in ch["_anchors"]])
     sup = ch["_start_low"] + ch["_slope"] * (t - ch["_a"])
     out = w.copy()
-    out["support"] = np.where(t >= ch["_a"], sup, np.nan)
-    out["upper"] = out["support"] + ch["_offset"]
+    out["support"] = np.where(t >= first, sup, np.nan)
+    out["upper"] = out["support"] + ch["_offsets"][0]
+    for j, o in enumerate(sorted(ch["_offsets"][1:], reverse=True), 1):
+        out[f"tier{j}"] = out["support"] + o
     return out
 
 
@@ -162,10 +226,9 @@ CHECK_LABELS = {"stock_daily": "종목 일봉", "stock_weekly": "종목 주봉",
                 "index_daily": "지수 일봉", "index_weekly": "지수 주봉"}
 
 
-def channels_of(daily: pd.DataFrame, width: float = 0.10) -> tuple[dict | None, dict | None]:
-    """일봉 → (일봉 채널, 주봉 채널)"""
-    return (fit_channel(daily, replace(DAILY, width=width)),
-            fit_channel(weekly(daily), replace(WEEKLY, width=width)))
+def channels_of(daily: pd.DataFrame, width: float | None = None) -> tuple[dict | None, dict | None]:
+    """일봉 → (일봉 채널, 주봉 채널). width 는 이전 버전 호환용 (사용 안 함)"""
+    return fit_channel(daily, DAILY), fit_channel(weekly(daily), WEEKLY)
 
 
 # 종합 판정
@@ -179,17 +242,18 @@ VERDICT_STRONG_SELL = "강 매도권"
 
 
 def passes(ch: dict | None) -> bool:
-    return ch is not None and ch["status"] == STATUS_IN
+    """매수권 (기본 채널 매수권 또는 i차 매수권)"""
+    return ch is not None and is_buy_status(ch["status"])
 
 
 def evaluate(stock_daily: pd.DataFrame, index_channels: tuple[dict | None, dict | None],
-             width: float = 0.10) -> dict:
+             width: float | None = None) -> dict:
     """종목 일봉 + (지수 일봉 채널, 지수 주봉 채널) → 4개 차트 판정"""
     sd, sw = channels_of(stock_daily, width)
     chs = {"stock_daily": sd, "stock_weekly": sw,
            "index_daily": index_channels[0], "index_weekly": index_channels[1]}
     ok = {k: passes(v) for k, v in chs.items()}
-    sell = {k: v is not None and v["status"] == STATUS_SELL for k, v in chs.items()}
+    sell = {k: v is not None and is_sell_status(v["status"]) for k, v in chs.items()}
     stock_ok = ok["stock_daily"] and ok["stock_weekly"]
     stock_sell = sell["stock_daily"] and sell["stock_weekly"]
     if all(ok.values()):
@@ -232,7 +296,7 @@ def load_index_daily(daily: pd.DataFrame, meta: pd.DataFrame | None, data_dir: s
 
 
 def scan(daily: pd.DataFrame, meta: pd.DataFrame | None, index_daily: dict[str, pd.DataFrame],
-         width: float = 0.10, only_buy: bool = True) -> tuple[pd.DataFrame, dict]:
+         width: float | None = None, only_buy: bool = True) -> tuple[pd.DataFrame, dict]:
     """전체 종목 4개 차트 판정.
 
     index_daily: {"KOSPI": 지수 일봉, "KOSDAQ": ...}. 반환: (종목별 결과 표, 지수별 (일봉채널, 주봉채널))
@@ -251,10 +315,11 @@ def scan(daily: pd.DataFrame, meta: pd.DataFrame | None, index_daily: dict[str, 
             "ticker": t, "name": names.get(t, t), "market": m, "buy": ev["buy"], "n_ok": ev["n_ok"],
             **{f"ok_{k}": v for k, v in ev["ok"].items()},
             "close": g.sort_values("date")["close"].iloc[-1],
-            "d_support": sd and sd["support"], "d_upper": sd and sd["upper"], "d_touches": sd and sd["touches"],
-            "w_support": sw and sw["support"], "w_upper": sw and sw["upper"], "w_touches": sw and sw["touches"],
+            "verdict": ev["verdict"],
+            "d_status": sd and sd["status"], "d_support": sd and sd["support"], "d_upper": sd and sd["upper"],
+            "w_status": sw and sw["status"], "w_support": sw and sw["support"], "w_upper": sw and sw["upper"],
         })
     out = pd.DataFrame(rows)
     if not out.empty:
-        out = out.sort_values(["buy", "n_ok", "w_touches"], ascending=False, na_position="last").reset_index(drop=True)
+        out = out.sort_values(["buy", "n_ok"], ascending=False).reset_index(drop=True)
     return out, idx

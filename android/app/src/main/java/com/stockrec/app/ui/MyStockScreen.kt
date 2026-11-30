@@ -287,6 +287,10 @@ private fun ChannelSummary(title: String, c: Channel?, market: String, modifier:
             Text("종가 ${fmtPriceOf(c.close, market)} / 저가 ${fmtPriceOf(lastLow, market)}", style = MaterialTheme.typography.labelSmall)
             Text("채널 ${fmtPriceOf(c.support, market)} ~ ${fmtPriceOf(c.upper, market)}", style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (c.tier > 0) {
+                Text("${c.tier}차 선 ${fmtPriceOf(c.extras[c.tier - 1], market)}", style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
     }
 }

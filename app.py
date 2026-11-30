@@ -34,12 +34,12 @@ def load(source: str, data_dir: str):
 
 
 @st.cache_data(show_spinner="추세선 계산 중...")
-def buy_zone(_feats, _meta, key, width):
+def buy_zone(_feats, _meta, key):
     daily = _feats[["ticker", "date", "open", "high", "low", "close"]]
     idx_daily = load_index_daily(daily, _meta, None if key == "demo" else data_dir)
-    idx = {m: channels_of(df, width) for m, df in idx_daily.items()}
+    idx = {m: channels_of(df) for m, df in idx_daily.items()}
     market = _meta.set_index("ticker")["market"].to_dict() if _meta is not None and "market" in _meta else {}
-    res = {t: evaluate(g, idx.get(market.get(t, "KOSPI"), (None, None)), width) for t, g in daily.groupby("ticker")}
+    res = {t: evaluate(g, idx.get(market.get(t, "KOSPI"), (None, None))) for t, g in daily.groupby("ticker")}
     return res, idx
 
 
@@ -123,9 +123,7 @@ tab_rec, tab_trend, tab_detail, tab_bt, tab_help = st.tabs(
 with tab_trend:
     st.caption("상승 추세의 저점을 가장 많이 잇는 지지선(하단선)과 그 위 평행선(상단선) 사이에 마지막 종가가 있을 때 그 차트는 '매수권'. "
                "종목 일봉·주봉, 지수 일봉·주봉 4개 차트가 모두 매수권이어야 최종 매수권입니다.")
-    width = st.select_slider("채널 폭 (상단선 = 지지선 × (1+폭))", [0.05, 0.08, 0.10, 0.15, 0.20], value=0.10,
-                             format_func=lambda x: f"{x:.0%}")
-    res, idx = buy_zone(feats, meta, source, width)
+    res, idx = buy_zone(feats, meta, source)
     if not idx:
         st.warning("지수 데이터가 없어 지수 조건을 확인할 수 없습니다 (data/index_KOSPI.parquet, index_KOSDAQ.parquet 필요).")
     cols = st.columns(max(1, len(idx)))
@@ -162,7 +160,9 @@ with tab_trend:
             cf = go.Figure(go.Candlestick(x=L["date"], open=L["open"], high=L["high"], low=L["low"], close=L["close"],
                                           name=CHECK_LABELS[k], increasing_line_color="#d62728", decreasing_line_color="#1f77b4"))
             cf.add_trace(go.Scatter(x=L["date"], y=L["support"], name="지지선", line=dict(color="red", width=2.5)))
-            cf.add_trace(go.Scatter(x=L["date"], y=L["upper"], name="상단선", line=dict(color="red", width=2.5)))
+            cf.add_trace(go.Scatter(x=L["date"], y=L["upper"], name="평행선", line=dict(color="red", width=2.5)))
+            for col_ in [c for c in L.columns if c.startswith("tier")]:
+                cf.add_trace(go.Scatter(x=L["date"], y=L[col_], name=f"{col_[4:]}차 선", line=dict(color="orange", width=1.5)))
             cf.update_layout(title=f"{CHECK_LABELS[k]}: {ch['status']}", height=420, xaxis_rangeslider_visible=False,
                              margin=dict(t=40, b=10), showlegend=False)
             col.plotly_chart(cf, width="stretch")

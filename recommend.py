@@ -29,7 +29,6 @@ def main():
     p.add_argument("--backtest", action="store_true")
     p.add_argument("--csv", help="추천 결과 저장 경로")
     p.add_argument("--trend", action="store_true", help="주봉 추세선 채널 매수권 종목 목록")
-    p.add_argument("--trend-width", type=float, default=0.10, help="채널 폭 (상단선 = 지지선 × (1+폭))")
     a = p.parse_args()
 
     daily, meta = make_demo_data() if a.demo else load_collected(a.data_dir)
@@ -39,7 +38,7 @@ def main():
     if a.trend:
         from recommender.trendline import CHECK_LABELS, CHECKS, STATUS_IN, load_index_daily, scan
         idx_daily = load_index_daily(daily, meta, None if a.demo else a.data_dir)
-        tv, idx = scan(daily, meta, idx_daily, width=a.trend_width, only_buy=False)
+        tv, idx = scan(daily, meta, idx_daily, only_buy=False)
         print("\n[지수]")
         for m, (d, w) in idx.items():
             print(f"  {m}: 일봉 {d['status'] if d else '추세선 없음'} / 주봉 {w['status'] if w else '추세선 없음'}")

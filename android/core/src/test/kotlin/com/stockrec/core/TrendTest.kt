@@ -4,6 +4,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.double
 import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assume.assumeTrue
@@ -34,35 +35,49 @@ class TrendTest {
         assertEquals(LocalDate.of(2025, 12, 1), w[1].date)
     }
 
-    @Test
-    fun findsPullbackIntoChannel() {
-        // 120주 동안 저점이 직선 위로 오르는 지그재그 상승 → 급등 → 최근 추세선까지 하락
-        val weeks = mutableListOf<Bar>()
-        var d = LocalDate.of(2023, 1, 6)
-        for (t in 0 until 130) {
-            val line = 100.0 + 2.0 * t
-            val wave = 12.0 * (1 - abs((t % 10) - 5) / 5.0)   // 0~12 (10주마다 저점이 선에 닿음)
-            val close = when {
-                t < 110 -> line + 2 + wave
-                t < 122 -> line + 40 + (t - 110) * 6    // 급등
-                else -> line * 1.04                       // 지지선 바로 위로 조정
+    /** Python tests/test_recommender.py::_weekly_channel 과 같은 합성 주봉 */
+    private fun weeklyChannel(end: ((Int, Double) -> Pair<Double, Double>?)? = null, n: Int = 130): List<Bar> =
+        (0 until n).map { t ->
+            var c: Double; var lo: Double; var hi: Double
+            if (t < 20) {
+                c = if (t >= 10) 125.0 - abs(t - 15) * 2 else 118.0
+                lo = c - 3; hi = if (t == 15) 135.0 else c + 2
+                if (t == 19) lo = 104.0
+            } else {
+                val line = 100.0 + 2 * (t - 20)
+                val wave = 12 * (1 - abs((t % 10) - 5) / 5.0)
+                c = line + 2 + wave
+                lo = if (t % 10 == 0) line else c - 2
+                hi = c + 3
             }
-            weeks += Bar(d, close, close + 3, if (t < 122) close - 2 - (if (t % 10 == 0) 0.0 else 1.0) else close - 2, close, 1000.0)
-            d = d.plusWeeks(1)
+            if (end != null && t >= 20) end(t, 100.0 + 2 * (t - 20))?.let { (cc, ll) -> c = cc; lo = ll; hi = maxOf(cc, ll) + 3 }
+            Bar(LocalDate.of(2023, 1, 6).plusWeeks(t.toLong()), c, hi, lo, c, 1.0)
         }
-        val ch = assertNotNull(TrendChannel.fit(StockInfo("X"), weeks))
-        assertEquals(ChannelStatus.IN, ch.status)
-        assertTrue(ch.touches >= 5, "touches=${ch.touches}")
-        assertTrue(abs(ch.slope - 2.0) < 0.3, "slope=${ch.slope}")
-        assertTrue(ch.position in 0.0..1.0, "position=${ch.position}")
-        assertTrue(ch.fromRecentHigh < -0.1)
 
-        // 같은 흐름에서 지지선 아래 10% 로 무너지면 이탈
-        val broken = weeks.mapIndexed { t, b -> if (t >= 122) b.copy(close = (100.0 + 2 * t) * 0.9, low = (100.0 + 2 * t) * 0.88) else b }
-        assertEquals(ChannelStatus.SELL, TrendChannel.fit(StockInfo("X"), broken)?.status)
-        // 종가는 채널 안인데 저가가 지지선 아래 → 걸침 (매수권 아님)
-        val touch = weeks.mapIndexed { t, b -> if (t == weeks.size - 1) b.copy(low = (100.0 + 2 * t) * 0.97) else b }
-        assertEquals(ChannelStatus.TOUCH, TrendChannel.fit(StockInfo("X"), touch)?.status)
+    @Test
+    fun pullbackIntoChannel() {
+        val ch = assertNotNull(TrendChannel.fit(StockInfo("X"), weeklyChannel({ t, line -> if (t >= 122) (line + 3) to (line + 1) else null })))
+        assertEquals(ChannelStatus.IN, ch.status)
+        assertEquals("매수권", ch.label)
+        assertEquals(LocalDate.of(2023, 1, 6).plusWeeks(20), ch.startDate)      // 과거 최저가
+        assertTrue(abs(ch.slope - 2.0) < 1e-9)
+        assertTrue(abs(ch.upper - ch.support - 45) < 1e-9)                       // 직전 최고가(135)를 지나는 평행선
+        assertTrue(ch.extras.isEmpty())
+    }
+
+    @Test
+    fun breakWithoutReboundKeepsLine() {
+        val ch = assertNotNull(TrendChannel.fit(StockInfo("X"), weeklyChannel({ t, line ->
+            if (t >= 125) (line - 10 - (t - 125) * 3) to (line - 12 - (t - 125) * 3) else null })))
+        assertEquals(ChannelStatus.SELL, ch.status)
+        assertTrue(abs(ch.slope - 2.0) < 1e-9)                                   // 반등 전 → 선 유지
+    }
+
+    @Test
+    fun touchIsNotBuy() {
+        val ch = assertNotNull(TrendChannel.fit(StockInfo("X"), weeklyChannel({ t, line ->
+            when { t == 129 -> (line + 3) to (line - 2); t >= 122 -> (line + 3) to (line + 1); else -> null } })))
+        assertEquals(ChannelStatus.TOUCH, ch.status)
     }
 
     @Test
@@ -78,8 +93,11 @@ class TrendTest {
         if (e is JsonNull) { assertNull(ch, what); return }
         val o = e.jsonObject
         assertNotNull(ch, what)
-        assertEquals(o.getValue("status").jsonPrimitive.content, ch.status.label, what)
-        assertEquals(o.getValue("touches").jsonPrimitive.int, ch.touches, what)
+        assertEquals(o.getValue("status").jsonPrimitive.content, ch.label, what)
+        assertEquals(o.getValue("tier").jsonPrimitive.int, ch.tier, what)
+        val ex = o.getValue("extras").jsonArray.map { it.jsonPrimitive.double }
+        assertEquals(ex.size, ch.extras.size, "$what 추가선 수")
+        ex.zip(ch.extras).forEach { (e, k) -> assertTrue(abs(e - k) <= 1e-8 * maxOf(1.0, abs(e)), "$what 추가선 $e vs $k") }
         assertEquals(o.getValue("start_date").jsonPrimitive.content, ch.startDate.toString(), what)
         assertEquals(o.getValue("pivot2_date").jsonPrimitive.content, ch.pivot2Date.toString(), what)
         for ((k, v) in listOf("support" to ch.support, "upper" to ch.upper, "trend_per_year" to ch.trendPerYear,
@@ -126,6 +144,18 @@ class TrendTest {
             if (r.channels[Check.STOCK_WEEKLY] != null) weekly++
         }
         assertTrue(daily >= 5 && weekly >= 5, "일봉 $daily 주봉 $weekly")
+
+        // 실제 시세 (2026-11-27): 차수 판정 포함
+        val real = res("real_daily.csv").trim().lines().drop(1).map { it.split(',') }.groupBy { it[0] }
+        val expReal = exp.getValue("real").jsonObject
+        for ((t, r) in real) {
+            val bars = r.map { Bar(LocalDate.parse(it[2]), it[3].toDouble(), it[4].toDouble(), it[5].toDouble(), it[6].toDouble(), 0.0) }
+            val e = expReal.getValue(t).jsonObject
+            checkChannel("$t 실제 일봉", TrendChannel.daily(StockInfo(t), bars), e.getValue("daily"))
+            checkChannel("$t 실제 주봉", TrendChannel.weeklyChannel(StockInfo(t), bars), e.getValue("weekly"))
+        }
+        assertEquals("1차 매도권", TrendChannel.weeklyChannel(StockInfo("028050"),
+            real.getValue("028050").map { Bar(LocalDate.parse(it[2]), it[3].toDouble(), it[4].toDouble(), it[5].toDouble(), it[6].toDouble(), 0.0) })?.label)
     }
 
     /** 실제 시장 스캔 (CI 에서 NETWORK_TESTS=1). 결과를 TREND| 로 출력 */
@@ -148,7 +178,7 @@ class TrendTest {
 
         val idx = listOf("KOSPI", "KOSDAQ").associateWith { m -> BuyZone.index(m, client.fetchDaily(m, 800)) }
         for ((m, st) in idx) for ((lab, c) in listOf("일봉" to st.daily, "주봉" to st.weekly)) {
-            println("TREND|INDEX|$m|$lab|" + (c?.let { "${it.status.label}|종가=${it.close}|지지=${"%.2f".format(it.support)}|상단=${"%.2f".format(it.upper)}|접점=${it.touches}" } ?: "추세선 없음"))
+            println("TREND|INDEX|$m|$lab|" + (c?.let { "${it.label}|종가=${it.close}|지지=${"%.2f".format(it.support)}|평행선=${"%.2f".format(it.upper)}|추가선=${it.extras.size}" } ?: "추세선 없음"))
         }
         val results = BuyZone.sort(series.map { BuyZone.evaluate(it, idx.getValue(BuyZone.indexFor(it.info.market))) })
         println("TREND|INFO|매수권(4/4) ${results.count { it.buy }}개, 종목 일봉+주봉 충족 ${results.count { it.stockOk }}개, " +

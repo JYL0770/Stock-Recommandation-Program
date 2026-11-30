@@ -52,7 +52,7 @@ class YahooTest {
             code to BuyZone.index(code, s)
         }
         for ((m, st) in idx) for ((lab, c) in listOf("일봉" to st.daily, "주봉" to st.weekly)) {
-            println("TREND|US-INDEX|$m|$lab|" + (c?.let { "${it.status.label}|종가=${it.close}|지지=${"%.2f".format(it.support)}|상단=${"%.2f".format(it.upper)}|접점=${it.touches}" } ?: "추세선 없음"))
+            println("TREND|US-INDEX|$m|$lab|" + (c?.let { "${it.label}|종가=${it.close}|지지=${"%.2f".format(it.support)}|상단=${"%.2f".format(it.upper)}|추가선=${it.extras.size}" } ?: "추세선 없음"))
         }
         val pool = Executors.newFixedThreadPool(6)
         val symbols = Universe.US_LARGE + Universe.US_OTC

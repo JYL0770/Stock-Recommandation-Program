@@ -6,8 +6,8 @@ import kotlin.test.assertEquals
 
 class VerdictTest {
     private fun ch(s: ChannelStatus?) = s?.let {
-        Channel(StockInfo("X"), it, 1.0, 1.0, 1.1, 0.0, 3, LocalDate.MIN, LocalDate.MIN, 0.2, 1.0, 0.0,
-            listOf(Bar(LocalDate.MIN, 1.0, 1.0, 1.0, 1.0, 0.0)), 0, 0.0, 1.0, 0.1, emptyList())
+        Channel(StockInfo("X"), it, 0, 1.0, 1.0, 1.1, emptyList(), LocalDate.MIN, LocalDate.MIN, 0.2, 1.0, 0.0,
+            listOf(Bar(LocalDate.MIN, 1.0, 1.0, 1.0, 1.0, 0.0)), 0, 0, 0.0, 1.0, listOf(0.1), 0)
     }
 
     private fun verdict(sd: ChannelStatus?, sw: ChannelStatus?, id: ChannelStatus?, iw: ChannelStatus?) =
@@ -25,5 +25,9 @@ class VerdictTest {
         assertEquals(Verdict.HOLD, verdict(SELL, IN, SELL, SELL))     // 종목 일봉만 매도권
         assertEquals(Verdict.HOLD, verdict(IN, TOUCH, IN, IN))        // 주봉 걸침
         assertEquals(Verdict.HOLD, verdict(null, null, null, null))
+        // i차 매수권·매도권도 매수권·매도권으로 계산
+        val TB = ChannelStatus.TIER_BUY; val TS = ChannelStatus.TIER_SELL
+        assertEquals(Verdict.WEAK_BUY, verdict(TB, IN, null, null))
+        assertEquals(Verdict.STRONG_SELL, verdict(TS, SELL, SELL, TS))
     }
 }

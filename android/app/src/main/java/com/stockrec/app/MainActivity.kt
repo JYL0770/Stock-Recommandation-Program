@@ -163,7 +163,6 @@ fun App(vm: MainViewModel, startTab: Tab, startOpen: String?) {
         when (tab) {
             Tab.RECOMMEND -> BuyZoneScreen(
                 state,
-                onWidth = { w -> vm.updateSettings { it.copy(trendWidth = w) } },
                 onRegion = { r -> vm.updateSettings { it.copy(region = r) } },
                 onOpen = { openTicker = it },
                 onRetry = { vm.reload(force = true) },

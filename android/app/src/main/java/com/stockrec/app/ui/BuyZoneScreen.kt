@@ -69,7 +69,6 @@ private val INDEX_NAMES = (BuyZone.KR_INDEXES + BuyZone.US_INDEXES).toMap()
 @Composable
 fun BuyZoneScreen(
     state: UiState,
-    onWidth: (Double) -> Unit,
     onRegion: (Region) -> Unit,
     onOpen: (String) -> Unit,
     onRetry: () -> Unit,
@@ -125,14 +124,6 @@ fun BuyZoneScreen(
                     label = { Text("${BzFilter.BUY.label} ${buy.size}") })
                 FilterChip(selected = filter == BzFilter.STOCK, onClick = { filter = BzFilter.STOCK },
                     label = { Text("${BzFilter.STOCK.label} ${stockOnly.size}") })
-            }
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically) {
-                Text("채널 폭", style = MaterialTheme.typography.labelMedium)
-                for (w in listOf(0.05, 0.08, 0.10, 0.15, 0.20)) {
-                    FilterChip(selected = abs(state.settings.trendWidth - w) < 1e-6, onClick = { onWidth(w) },
-                        label = { Text("${(w * 100).roundToInt()}%") })
-                }
             }
         }
 
@@ -228,7 +219,7 @@ private fun EmptyExplanation(buyTab: Boolean, state: UiState, nStockOnly: Int) {
     }
 }
 
-fun statusText(c: Channel?) = c?.status?.label ?: "추세선 없음"
+fun statusText(c: Channel?) = c?.label ?: "추세선 없음"
 
 @Composable
 private fun IndexCard(code: String, st: IndexState?, modifier: Modifier, onClick: () -> Unit) {
@@ -309,7 +300,7 @@ private fun ResultCard(r: BuyZoneResult, onClick: () -> Unit) {
                 LabeledValue("주봉 지지~상단", w?.let { "${fmtPrice(it.support)}~${fmtPrice(it.upper)}" } ?: "-")
             }
             if (w != null) {
-                Text("주봉 저점 접점 ${w.touches}회 · 26주 고점 대비 ${fmtPct(w.fromRecentHigh)}",
+                Text("주봉 추가선 ${w.extras.size}개 · 26주 고점 대비 ${fmtPct(w.fromRecentHigh)}",
                     style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 4.dp))
             }
@@ -339,28 +330,43 @@ fun ChannelPositionBar(c: Channel) {
     }
 }
 
-/** 봉 종가·저가 + 지지선/상단선 차트 */
+private val TierOrange = Color(0xFFF59E0B)
+
+/** 봉 종가·저가 + 지지선 / 기본 평행선 / 추가선(1차, 2차, …) 차트 */
 @Composable
 fun ChannelChart(c: Channel, title: String, modifier: Modifier = Modifier) {
-    val n = c.bars.size
     val fmt = DateTimeFormatter.ofPattern("yy.MM")
+    // 선이 시작되는 지점부터 표시
+    val from = maxOf(0, c.firstIdx - 5)
+    val bars = c.bars.subList(from, c.bars.size)
+    val n = bars.size
     Column(modifier) {
-        Text("$title · ${c.status.label}", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium,
-            color = if (c.ok) ChannelRed else MaterialTheme.colorScheme.onSurface)
-        ChannelPositionBar(c)
-        Legend(listOf("종가" to MaterialTheme.colorScheme.onSurface, "저가" to Color.Gray, "추세선" to ChannelRed))
+        Text("$title · ${c.label}", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium,
+            color = when { c.ok -> ChannelRed; c.sell -> SellBlue; else -> MaterialTheme.colorScheme.onSurface })
+        Legend(buildList {
+            add("종가" to MaterialTheme.colorScheme.onSurface)
+            add("지지선·평행선" to ChannelRed)
+            if (c.extras.isNotEmpty()) add("1~${c.extras.size}차 선" to TierOrange)
+        })
         LineChart(
-            listOf(
-                Line(DoubleArray(n) { c.bars[it].low }, Color.Gray.copy(alpha = 0.6f), 1f),
-                Line(DoubleArray(n) { c.bars[it].close }, MaterialTheme.colorScheme.onSurface, 1.6f),
-                Line(DoubleArray(n) { c.supportAt(it) }, ChannelRed, 2f),
-                Line(DoubleArray(n) { c.upperAt(it) }, ChannelRed, 2f),
-            ),
-            Modifier.fillMaxWidth().height(220.dp),
-            xLabels = listOf(0, n / 2, n - 1).distinct().map { it to c.bars[it].date.format(fmt) },
+            buildList {
+                add(Line(DoubleArray(n) { bars[it].low }, Color.Gray.copy(alpha = 0.5f), 1f))
+                add(Line(DoubleArray(n) { bars[it].close }, MaterialTheme.colorScheme.onSurface, 1.6f))
+                for (j in 1..c.extras.size) add(Line(DoubleArray(n) { c.tierAt(j, from + it) }, TierOrange, 1.3f))
+                add(Line(DoubleArray(n) { c.supportAt(from + it) }, ChannelRed, 2.2f))
+                add(Line(DoubleArray(n) { c.upperAt(from + it) }, ChannelRed.copy(alpha = 0.7f), 1.8f))
+            },
+            Modifier.fillMaxWidth().height(240.dp),
+            xLabels = listOf(0, n / 2, n - 1).distinct().map { it to bars[it].date.format(fmt) },
         )
-        Text("지지선 ${fmtPrice(c.support)} / 상단선 ${fmtPrice(c.upper)} · 종가 ${fmtPrice(c.close)} · 저점 접점 ${c.touches}회 · 추세 시작 ${c.startDate}",
+        Text("지지선 ${fmtPrice(c.support)} · 평행선 ${fmtPrice(c.upper)} · 종가 ${fmtPrice(c.close)} / 저가 ${fmtPrice(c.bars.last().low)}",
             style = MaterialTheme.typography.labelSmall)
+        if (c.extras.isNotEmpty()) {
+            Text(c.extras.mapIndexed { i, v -> "${i + 1}차 ${fmtPrice(v)}" }.joinToString(" · "),
+                style = MaterialTheme.typography.labelSmall, color = TierOrange)
+        }
+        Text("과거 최저가 ${c.startDate} · 최근 최저가 ${c.pivot2Date}",
+            style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

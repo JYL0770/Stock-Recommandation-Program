@@ -5,72 +5,80 @@ import java.time.LocalDate
 import kotlin.math.abs
 
 /**
- * 상승 추세선 채널 (Python recommender/trendline.py 와 동일).
- *  1) 하단선(지지선): 상승 추세 중 스윙 저점을 가장 많이 잇는 우상향 직선 (연 20% 이상, 접점 3회 이상).
- *     추세선 시작부터 최근 조정 직전까지 종가가 선 아래로 허용폭 넘게 내려간 적이 없어야 함.
- *     허용폭 = max(선 값의 3%, 차트 높이의 2%) — 눈으로 볼 때 닿아 보이는 정도
- *  2) 상단선: 하단선과 평행, 하단선 값의 10% 위
- *  3) 마지막 봉의 종가·저가가 모두 하단선 ~ 상단선 사이면 매수권, 둘 다 하단선 아래면 매도권
- * 매수권 = 종목 일봉·주봉 + 지수 일봉·주봉 4개 차트 모두 매수권 ([BuyZone]).
+ * 추세선 채널 (Python recommender/trendline.py 와 동일). 가격 축은 선형, 모든 선은 같은 기울기.
+ *  1) 지지선: 과거 최저가 ↔ 최근 최저가
+ *     (과거 최저가 = 최근 저점까지 이은 선이 중간 가격을 뚫지 않는 가장 오래된 저점)
+ *  2) 기본 평행선: 과거 최저가 직전(주봉 8주 / 일봉 20일)의 최고가를 지나는 선
+ *  3) 과거 → 현재로 진행하며 관리
+ *     - 규칙1: 지지선 아래로 내려가도 반등(저점 확정) 전에는 기울기 그대로 연장, 반등하면 과거 최저가 ↔ 반등 저점으로 다시 긋기
+ *     - 규칙2: 맨 위 선 위로 올라간 뒤 꺾이면(고점 확정) 같은 기울기 선을 그 고점에 추가 → 위에서부터 1차, 2차, … 선
+ *  4) 판정(마지막 봉): 기본 채널 안(종가·저가) → 매수권, 종가가 지지선 아래 → 매도권,
+ *     i차 선 위에서 버팀 → i차 매수권, i차 선을 깨고 아직 반등 없음 → i차 매도권
  */
-enum class ChannelStatus(val label: String, val order: Int) {
-    IN("매수권", 0), TOUCH("지지선 걸침", 1), SELL("매도권", 2), ABOVE("채널 위", 3)
+enum class ChannelStatus(val label: String, val isBuy: Boolean = false, val isSell: Boolean = false) {
+    IN("매수권", isBuy = true),
+    TOUCH("지지선 걸침"),
+    SELL("매도권", isSell = true),
+    ABOVE("채널 위"),
+    TIER_BUY("매수권", isBuy = true),
+    TIER_SELL("매도권", isSell = true),
+    TIER_TOUCH("걸침"),
 }
 
 data class ChannelParams(
-    val lookback: Int = 156,
-    val pivotK: Int = 3,
-    val recent: Int = 8,
-    val minGap: Int = 6,
-    val minSpan: Int = 26,
-    val minRise: Double = 0.3,
-    val minTrendPerYear: Double = 0.2,
-    val barsPerYear: Int = 52,
+    val lookback: Int = 156,     // 과거 최저가를 찾는 최근 봉 수
+    val recent: Int = 8,         // 처음 '최근 최저가'를 찾는 범위
+    val prior: Int = 8,          // 과거 최저가 직전 최고가를 찾는 범위
+    val minSpan: Int = 26,       // 과거 최저가 ~ 최근 최저가 최소 간격
+    val confirm: Int = 3,        // 저점·고점 확정: 이후 n봉 동안 더 낮은(높은) 값 없음
     val tolRel: Double = 0.03,
     val tolChart: Double = 0.02,
-    val minTouches: Int = 3,
-    val width: Double = 0.10,
+    val barsPerYear: Int = 52,
     val pullback: Int = 26,
 ) {
     companion object {
-        /** 주봉: 최근 3년, 반년 이상 이어진 추세 */
         val WEEKLY = ChannelParams()
-        /** 일봉: 최근 1년, 3개월 이상 이어진 추세 */
-        val DAILY = ChannelParams(lookback = 250, pivotK = 5, recent = 10, minGap = 10, minSpan = 60, minRise = 0.1,
-            barsPerYear = 252, pullback = 120)
+        val DAILY = ChannelParams(lookback = 250, recent = 20, prior = 20, minSpan = 60, confirm = 5, barsPerYear = 252, pullback = 120)
     }
 }
 
 data class Channel(
     val info: StockInfo,
     val status: ChannelStatus,
+    /** i차 선 판정일 때 차수 (기본 채널이면 0) */
+    val tier: Int,
     val close: Double,
-    /** 하단선 (지지선) 현재 값 */
+    /** 지지선 현재 값 */
     val support: Double,
-    /** 상단선 현재 값 */
+    /** 기본 평행선 현재 값 */
     val upper: Double,
-    /** 0=하단선, 1=상단선 */
-    val position: Double,
-    val touches: Int,
+    /** 추가선 현재 값 (위에서부터 1차, 2차, …) */
+    val extras: List<Double>,
+    /** 과거 최저가 날짜 */
     val startDate: LocalDate,
+    /** 최근 최저가 날짜 */
     val pivot2Date: LocalDate,
-    /** 현재 지지선 값 대비 연간 상승 폭 */
     val trendPerYear: Double,
     val recentHigh: Double,
     val fromRecentHigh: Double,
-    /** 차트용 봉(일봉 또는 주봉)과 직선: support(t) = startLow + slope*(t-a) */
+    /** 차트용: 봉, support(t) = startLow + slope*(t-a), 선 = support + offsets[i] (오름차순, [0]=기본 평행선) */
     val bars: List<Bar>,
     val a: Int,
+    val r: Int,
     val slope: Double,
     val startLow: Double,
-    val offset: Double,
-    /** 접점이 된 저점의 봉 인덱스 */
-    val touchIdx: List<Int>,
+    val offsets: List<Double>,
+    /** 선이 그려지기 시작하는 봉 (직전 최고가·과거 최저가 중 앞쪽) */
+    val firstIdx: Int,
 ) {
-    fun supportAt(t: Int) = if (t < a) Double.NaN else startLow + slope * (t - a)
-    fun upperAt(t: Int) = supportAt(t) + offset
-    val ok get() = status == ChannelStatus.IN
-    val sell get() = status == ChannelStatus.SELL
+    val label: String get() = if (tier > 0) "${tier}차 ${status.label}" else status.label
+    val position: Double get() = (close - support) / (upper - support)
+    fun supportAt(t: Int) = if (t < firstIdx) Double.NaN else startLow + slope * (t - a)
+    fun upperAt(t: Int) = supportAt(t) + offsets[0]
+    /** 위에서부터 j차 선 (1부터) */
+    fun tierAt(j: Int, t: Int) = supportAt(t) + offsets.drop(1).sortedDescending()[j - 1]
+    val ok get() = status.isBuy
+    val sell get() = status.isSell
 }
 
 object TrendChannel {
@@ -84,71 +92,116 @@ object TrendChannel {
                     w.sumOf { it.volume }, Double.NaN)
             }
 
+    private fun minOf(x: DoubleArray, from: Int, to: Int): Double { var m = Double.POSITIVE_INFINITY; for (i in from until to) if (x[i] < m) m = x[i]; return m }
+    private fun maxOf(x: DoubleArray, from: Int, to: Int): Double { var m = Double.NEGATIVE_INFINITY; for (i in from until to) if (x[i] > m) m = x[i]; return m }
+    private fun argMin(x: DoubleArray, from: Int, to: Int): Int { var b = from; for (i in from until to) if (x[i] < x[b]) b = i; return b }
+    private fun argMax(x: DoubleArray, from: Int, to: Int): Int { var b = from; for (i in from until to) if (x[i] > x[b]) b = i; return b }
+
     fun fit(info: StockInfo, allBars: List<Bar>, p: ChannelParams = ChannelParams.WEEKLY): Channel? {
-        val w = allBars.takeLast(p.lookback)
+        val w = allBars.takeLast(p.lookback + p.prior)
         val n = w.size
-        if (n < p.minSpan + p.recent) return null
+        val start = maxOf(0, n - p.lookback)
+        if (n - start < p.minSpan + p.recent) return null
         val low = DoubleArray(n) { w[it].low }
+        val high = DoubleArray(n) { w[it].high }
         val close = DoubleArray(n) { w[it].close }
-        val chartTol = p.tolChart * (w.maxOf { it.high } - w.minOf { it.low })
-        fun tol(v: Double) = maxOf(p.tolRel * v, chartTol)
-        val k = p.pivotK
-        val end = n - p.recent
 
-        val pivots = (k until n - k).filter { i ->
-            (i - k until i).all { low[i] < low[it] } && (i + 1..i + k).all { low[i] <= low[it] }
+        // ---- 과거 최저가 · 직전 최고가
+        val chartTol = p.tolChart * (maxOf(high, start, n) - minOf(low, start, n))
+        val r0 = argMin(low, n - p.recent, n)
+        var a = -1
+        var hi = -1
+        for (i in start..(r0 - p.minSpan)) {
+            if (low[i] >= low[r0]) continue
+            if (i > 0 && low[i] > low[i - 1]) continue
+            if (i < n - 1 && low[i] > low[i + 1]) continue
+            val s0 = (low[r0] - low[i]) / (r0 - i)
+            if ((i..r0).any { t -> (low[i] + s0 * (t - i)).let { line -> low[t] < line - maxOf(p.tolRel * line, chartTol) } }) continue
+            val h0 = maxOf(0, i - p.prior)
+            if (h0 == i) return null
+            a = i; hi = argMax(high, h0, i)
+            break
         }
-        val cand = pivots.filter { it < end }
+        if (a < 0) return null
+        val k = p.confirm
+        fun pivLow(q: Int, t: Int) = q > a && low[q] <= minOf(low, maxOf(a, q - k), q) && low[q] <= minOf(low, q + 1, t + 1)
+        fun pivHigh(q: Int, t: Int) = q > a && high[q] >= maxOf(high, maxOf(a, q - k), q) && high[q] >= maxOf(high, q + 1, t + 1)
 
-        var bestTouches = -1
-        var bestSup = 0.0
-        var best: Triple<Int, Int, Double>? = null
-        for ((ai, a) in cand.withIndex()) {
-            if (n - 1 - a < p.minSpan) continue
-            for (b in cand.subList(ai + 1, cand.size)) {
-                if (b - a < p.minGap) continue
-                val slope = (low[b] - low[a]) / (b - a)
-                if (slope <= 0) continue
-                val supNow = low[a] + slope * (n - 1 - a)
-                if (supNow / low[a] - 1 < p.minRise || slope * p.barsPerYear / supNow < p.minTrendPerYear) continue
-                if ((a until end).any { t -> (low[a] + slope * (t - a)).let { l -> close[t] < l - tol(l) } }) continue
-                val touches = pivots.count { q ->
-                    q in a until end && (low[a] + slope * (q - a)).let { lq -> abs(low[q] - lq) <= tol(lq) }
-                }
-                if (touches < p.minTouches) continue
-                if (touches > bestTouches || (touches == bestTouches && supNow > bestSup)) {
-                    bestTouches = touches; bestSup = supNow; best = Triple(a, b, slope)
+        // ---- 과거 → 현재 진행
+        val anchors = mutableListOf(hi to high[hi])
+        var r = -1
+        var slope = Double.NaN
+        var broken = false
+        for (t in a + 1 until n) {
+            val q = t - k
+            val pl = pivLow(q, t)
+            val ph = pivHigh(q, t)
+            if (slope.isNaN()) {                                  // 첫 지지선
+                if (pl && q - a >= p.minSpan && low[q] > low[a]) { r = q; slope = (low[r] - low[a]) / (r - a) }
+                continue
+            }
+            if (low[t] < low[a] + slope * (t - a)) broken = true   // 규칙1: 지지선 아래 → 연장만
+            if (pl && broken && q > r) {                          // 규칙1: 반등 → 다시 긋기
+                if (low[q] <= low[a]) return null
+                r = q; slope = (low[r] - low[a]) / (r - a); broken = false
+            }
+            if (ph && q > r) {                                    // 규칙2: 맨 위 선 돌파 후 꺾임 → 선 추가
+                val lq = low[a] + slope * (q - a)
+                val top = anchors.maxOf { (i, h) -> lq + h - (low[a] + slope * (i - a)) }
+                if (high[q] > top) anchors += q to high[q]
+            }
+        }
+        if (slope.isNaN()) return null
+
+        fun L(t: Int) = low[a] + slope * (t - a)
+        val tNow = n - 1
+        val offsets = anchors.map { (i, h) -> h - L(i) }.sorted()
+        val sup = L(tNow)
+        val upper = sup + offsets[0]
+        val extraOffsets = offsets.drop(1).sortedDescending()
+        val extras = extraOffsets.map { sup + it }
+        val c = close[n - 1]
+        val lo = low[n - 1]
+
+        fun brokeWithoutRebound(off: Double): Boolean {
+            var tb = -1
+            for (t in n - 1 downTo a + 1) {
+                if (close[t] < L(t) + off && close[t - 1] >= L(t - 1) + off) { tb = t; break }
+            }
+            if (tb < 0) return false
+            for (q in tb until n - k) {
+                if (low[q] <= minOf(low, maxOf(0, q - k), q) && low[q] <= minOf(low, q + 1, q + k + 1)) return false
+            }
+            return true
+        }
+
+        var tier = 0
+        val status = when {
+            c < sup -> ChannelStatus.SELL
+            c <= upper -> if (lo >= sup) ChannelStatus.IN else ChannelStatus.TOUCH
+            extras.isEmpty() || c >= extras[0] -> ChannelStatus.ABOVE
+            else -> {
+                val j = (1..extras.size).first { j -> c >= (if (j < extras.size) extras[j] else upper) }
+                when {
+                    brokeWithoutRebound(extraOffsets[j - 1]) -> { tier = j; ChannelStatus.TIER_SELL }
+                    j < extras.size -> { tier = j + 1; if (lo >= extras[j]) ChannelStatus.TIER_BUY else ChannelStatus.TIER_TOUCH }
+                    else -> ChannelStatus.ABOVE
                 }
             }
         }
-        val (a, b, slope) = best ?: return null
-        val sup = low[a] + slope * (n - 1 - a)
-        val upper = sup * (1 + p.width)
-        val c = close[n - 1]
-        // 마지막 봉의 종가·저가 기준: 둘 다 채널 안 → 매수권, 둘 다 지지선 아래 → 매도권
-        val lo = low[n - 1]
-        val status = when {
-            c > upper -> ChannelStatus.ABOVE
-            c < sup -> ChannelStatus.SELL
-            lo >= sup -> ChannelStatus.IN
-            else -> ChannelStatus.TOUCH
-        }
         var recentHigh = Double.NEGATIVE_INFINITY
         for (t in maxOf(0, n - p.pullback) until n) recentHigh = maxOf(recentHigh, close[t])
-        val touchIdx = pivots.filter { q -> q in a until end && (low[a] + slope * (q - a)).let { lq -> abs(low[q] - lq) <= tol(lq) } }
         return Channel(
-            info, status, c, sup, upper, (c - sup) / (upper - sup), bestTouches,
-            w[a].date, w[b].date, slope * p.barsPerYear / sup, recentHigh, c / recentHigh - 1,
-            w, a, slope, low[a], upper - sup, touchIdx,
+            info, status, tier, c, sup, upper, extras, w[a].date, w[r].date, slope * p.barsPerYear / sup,
+            recentHigh, c / recentHigh - 1, w, a, r, slope, low[a], offsets,
+            firstIdx = minOf(a, anchors.minOf { it.first }),
         )
     }
 
-    /** 일봉 → (일봉 채널, 주봉 채널) */
-    fun daily(info: StockInfo, bars: List<Bar>, width: Double = 0.10): Channel? =
-        fit(info, bars.sortedBy { it.date }, ChannelParams.DAILY.copy(width = width))
+    /** 일봉 → 일봉 채널 / 주봉 채널 */
+    fun daily(info: StockInfo, bars: List<Bar>): Channel? = fit(info, bars.sortedBy { it.date }, ChannelParams.DAILY)
 
-    fun weeklyChannel(info: StockInfo, bars: List<Bar>, width: Double = 0.10): Channel? =
-        fit(info, weekly(bars), ChannelParams.WEEKLY.copy(width = width))
+    fun weeklyChannel(info: StockInfo, bars: List<Bar>): Channel? = fit(info, weekly(bars), ChannelParams.WEEKLY)
 }
 
 // ---------------------------------------------------------------------- 4개 차트 매수권 판정
@@ -214,17 +267,17 @@ object BuyZone {
         else -> "KOSPI"
     }
 
-    fun index(market: String, series: StockSeries, width: Double = 0.10) = IndexState(
+    fun index(market: String, series: StockSeries, @Suppress("UNUSED_PARAMETER") width: Double = 0.10) = IndexState(
         market, series,
-        TrendChannel.daily(series.info, series.bars, width),
-        TrendChannel.weeklyChannel(series.info, series.bars, width),
+        TrendChannel.daily(series.info, series.bars),
+        TrendChannel.weeklyChannel(series.info, series.bars),
     )
 
-    fun evaluate(s: StockSeries, index: IndexState?, width: Double = 0.10): BuyZoneResult = BuyZoneResult(
+    fun evaluate(s: StockSeries, index: IndexState?, @Suppress("UNUSED_PARAMETER") width: Double = 0.10): BuyZoneResult = BuyZoneResult(
         s.info, s.bars.maxBy { it.date }.close,
         mapOf(
-            Check.STOCK_DAILY to TrendChannel.daily(s.info, s.bars, width),
-            Check.STOCK_WEEKLY to TrendChannel.weeklyChannel(s.info, s.bars, width),
+            Check.STOCK_DAILY to TrendChannel.daily(s.info, s.bars),
+            Check.STOCK_WEEKLY to TrendChannel.weeklyChannel(s.info, s.bars),
             Check.INDEX_DAILY to index?.daily,
             Check.INDEX_WEEKLY to index?.weekly,
         ),
@@ -233,7 +286,7 @@ object BuyZone {
     /** 매수권 → 충족 개수 → 주봉 접점 많은 순 */
     fun sort(list: List<BuyZoneResult>): List<BuyZoneResult> = list.sortedWith(
         compareByDescending<BuyZoneResult> { it.buy }.thenByDescending { it.nOk }
-            .thenByDescending { it.channels[Check.STOCK_WEEKLY]?.touches ?: -1 }
+            .thenBy { it.info.ticker }
     )
 
     /** 데모용: 종목들의 동일가중 지수 (각 종목 첫 종가=1000 으로 맞춘 뒤 날짜별 평균) */

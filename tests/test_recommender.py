@@ -89,34 +89,68 @@ def test_backtest(demo):
 from recommender.trendline import STATUS_IN, STATUS_SELL, STATUS_TOUCH, fit_channel, weekly  # noqa: E402
 
 
-def _weekly_channel(after):
-    """130주: 저점이 직선(100+2t) 위로 지그재그 → 급등 → after(t) 로 조정"""
+def _weekly_channel(end=None, n=130):
+    """합성 주봉: t=15 고점(135) → t=20 과거 최저가(100) → 저점이 100+2(t-20) 선을 타는 지그재그 상승.
+    end(t, line) 가 (close, low) 를 주면 마지막 구간을 덮어씀"""
     rows = []
-    for t in range(130):
-        line = 100 + 2 * t
-        wave = 12 * (1 - abs((t % 10) - 5) / 5)
-        c = line + 2 + wave if t < 110 else (line + 40 + (t - 110) * 6 if t < 122 else after(line))
-        lo = c - 2 - (0 if t % 10 == 0 else 1) if t < 122 else c - 2
+    for t in range(n):
+        if t < 20:
+            c = 125 - abs(t - 15) * 2 if t >= 10 else 118
+            lo, hi = c - 3, (135 if t == 15 else c + 2)
+            if t == 19:
+                lo = 104
+        else:
+            line = 100 + 2 * (t - 20)
+            wave = 12 * (1 - abs((t % 10) - 5) / 5)
+            c = line + 2 + wave
+            lo = line if t % 10 == 0 else c - 2
+            hi = c + 3
+        if end is not None and t >= 20:
+            r = end(t, 100 + 2 * (t - 20))
+            if r is not None:
+                c, lo = r
+                hi = max(c, lo) + 3
         rows.append({"date": pd.Timestamp("2023-01-06") + pd.Timedelta(weeks=t),
-                     "open": c, "high": c + 3, "low": lo, "close": c})
+                     "open": c, "high": hi, "low": lo, "close": c})
     return pd.DataFrame(rows)
 
 
-def test_trend_channel_pullback_into_zone():
-    ch = fit_channel(_weekly_channel(lambda line: line * 1.04))
-    assert ch["status"] == STATUS_IN and ch["touches"] >= 5
-    assert 0 <= ch["position"] <= 1 and ch["from_recent_high"] < -0.1
+def test_trend_channel_pullback_into_channel():
+    ch = fit_channel(_weekly_channel(lambda t, line: (line + 3, line + 1) if t >= 122 else None))
+    assert ch["status"] == STATUS_IN
+    assert ch["start_date"] == pd.Timestamp("2023-01-06") + pd.Timedelta(weeks=20)   # 과거 최저가
+    assert abs(ch["trend_per_year"] * ch["support"] / 52 - 2) < 1e-9                    # 기울기 2
+    assert abs(ch["upper"] - ch["support"] - 45) < 1e-9                                 # 직전 최고가 135 지나는 평행선
+    assert ch["extras"] == []
 
 
-def test_trend_channel_breakdown():
-    assert fit_channel(_weekly_channel(lambda line: line * 0.9))["status"] == STATUS_SELL
+def test_trend_channel_break_without_rebound_keeps_line():
+    # 마지막 5봉: 지지선 아래로 계속 하락 (반등 없음) → 선 유지, 매도권
+    ch = fit_channel(_weekly_channel(lambda t, line: (line - 10 - (t - 125) * 3, line - 12 - (t - 125) * 3) if t >= 125 else None))
+    assert ch["status"] == STATUS_SELL
+    assert abs(ch["trend_per_year"] * ch["support"] / 52 - 2) < 1e-9
 
 
 def test_trend_channel_touch_is_not_buy():
-    w = _weekly_channel(lambda line: line * 1.04)
-    w.loc[w.index[-1], "low"] = (100 + 2 * 129) * 0.97      # 저가만 지지선 아래
-    assert fit_channel(w)["status"] == STATUS_TOUCH
+    ch = fit_channel(_weekly_channel(lambda t, line: (line + 3, line - 2) if t == 129 else ((line + 3, line + 1) if t >= 122 else None)))
+    assert ch["status"] == STATUS_TOUCH
 
+
+def test_real_charts_tier_verdicts():
+    """실제 시세(2026-11-27)로 차수 판정 확인 — 차트로 눈으로 검증한 결과"""
+    from pathlib import Path
+    from recommender.trendline import channels_of
+    real = pd.read_csv(Path(__file__).parents[1] / "android/core/src/test/resources/parity/real_daily.csv",
+                       dtype={"ticker": str}, parse_dates=["date"])
+    got = {}
+    for t, g in real.groupby("ticker"):
+        d, w = channels_of(g)
+        got[t] = (d and d["status"], w and w["status"])
+    assert got["000660"] == ("매도권", "매도권")          # SK하이닉스: 지지선 이탈 후 반등 없음
+    assert got["028050"][1] == "1차 매도권"                # 삼성E&A 주봉
+    assert got["012450"][1] == "7차 매도권"                # 한화에어로스페이스 주봉
+    assert got["161890"][0] == "4차 매수권"                # 한국콜마 일봉
+    assert got["340570"][0] == "3차 매수권"                # 티앤엘 일봉
 
 def test_weekly_resample():
     d = _series("A", [10, 11, 12, 13, 14, 15, 16])  # 2023-01-02(월) ~ 01-10(화)
@@ -126,7 +160,7 @@ def test_weekly_resample():
 
 def test_buy_zone_requires_all_four():
     from recommender.trendline import evaluate
-    good = _weekly_channel(lambda line: line * 1.04)
+    good = _weekly_channel(lambda t, line: (line + 3, line + 1) if t >= 122 else None)
     ev = evaluate(_series("A", [1.0] * 10), (None, None))  # 데이터 부족 → 모두 미충족
     assert not ev["buy"] and ev["n_ok"] == 0
     assert fit_channel(good)["status"] == STATUS_IN

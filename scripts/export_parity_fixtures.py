@@ -83,7 +83,8 @@ def main():
 
     def ch_json(ch):
         return None if ch is None else {
-            "status": ch["status"], "support": ch["support"], "upper": ch["upper"], "touches": ch["touches"],
+            "status": ch["status"], "tier": ch["tier"], "support": ch["support"], "upper": ch["upper"],
+            "extras": ch["extras"],
             "start_date": str(ch["start_date"].date()), "pivot2_date": str(ch["pivot2_date"].date()),
             "trend_per_year": ch["trend_per_year"], "from_recent_high": ch["from_recent_high"],
         }
@@ -100,6 +101,14 @@ def main():
         out["stocks"][t] = {"weekly": ch_json(ev["channels"]["stock_weekly"]),
                             "daily": ch_json(ev["channels"]["stock_daily"]),
                             "n_ok": ev["n_ok"], "buy": ev["buy"], "verdict": ev["verdict"]}
+    # 실제 시세(2026-11-27 수신, real_daily.csv)로 차수 판정까지 검증
+    real_path = OUT / "real_daily.csv"
+    if real_path.exists():
+        real = pd.read_csv(real_path, dtype={"ticker": str}, parse_dates=["date"])
+        out["real"] = {}
+        for t, g in real.groupby("ticker", sort=False):
+            d, w = channels_of(g)
+            out["real"][t] = {"name": g["name"].iloc[0], "daily": ch_json(d), "weekly": ch_json(w)}
     (OUT / "expected_trend.json").write_text(json.dumps(out, ensure_ascii=False, indent=1))
     print("주봉 채널", sum(v["weekly"] is not None for v in out["stocks"].values()), "일봉 채널",
           sum(v["daily"] is not None for v in out["stocks"].values()), "/", len(out["stocks"]),
