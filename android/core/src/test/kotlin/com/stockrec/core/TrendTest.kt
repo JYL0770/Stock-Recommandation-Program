@@ -59,7 +59,10 @@ class TrendTest {
 
         // 같은 흐름에서 지지선 아래 10% 로 무너지면 이탈
         val broken = weeks.mapIndexed { t, b -> if (t >= 122) b.copy(close = (100.0 + 2 * t) * 0.9, low = (100.0 + 2 * t) * 0.88) else b }
-        assertEquals(ChannelStatus.BELOW, TrendChannel.fit(StockInfo("X"), broken)?.status)
+        assertEquals(ChannelStatus.SELL, TrendChannel.fit(StockInfo("X"), broken)?.status)
+        // 종가는 채널 안인데 저가가 지지선 아래 → 걸침 (매수권 아님)
+        val touch = weeks.mapIndexed { t, b -> if (t == weeks.size - 1) b.copy(low = (100.0 + 2 * t) * 0.97) else b }
+        assertEquals(ChannelStatus.TOUCH, TrendChannel.fit(StockInfo("X"), touch)?.status)
     }
 
     @Test

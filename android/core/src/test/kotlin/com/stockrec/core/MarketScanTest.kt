@@ -22,9 +22,10 @@ class MarketScanTest {
         assertEquals(expected.size, s.counts["stock_both"])
 
         val back = ScanSummary.fromJson(s.toJson())
-        assertEquals(s.copy(candidates = emptyList()), back.copy(candidates = emptyList()))
+        assertEquals(s.copy(candidates = emptyList(), symbols = emptyList()), back.copy(candidates = emptyList(), symbols = emptyList()))
         assertEquals(s.candidates.map { it.ticker }, back.candidates.map { it.ticker })
         assertEquals(setOf("KOSPI", "KOSDAQ"), back.indexes.keys)
+        assertEquals(stocks.map { it.info.ticker to it.info.market }, back.symbols.map { it.ticker to it.market })
     }
 
     @Test

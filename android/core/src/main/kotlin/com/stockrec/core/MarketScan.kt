@@ -32,6 +32,8 @@ data class ScanSummary(
     val counts: Map<String, Int>,
     val indexes: Map<String, String>,
     val candidates: List<ScanCandidate>,
+    /** 전체 종목 목록 (종목 검색용): 코드, 이름, 시장 */
+    val symbols: List<StockInfo> = emptyList(),
 ) {
     fun toJson(): String {
         fun o(vararg p: Pair<String, JsonElement>) = JsonObject(p.toMap())
@@ -44,6 +46,7 @@ data class ScanSummary(
                 o("ticker" to JsonPrimitive(it.ticker), "name" to JsonPrimitive(it.name), "market" to JsonPrimitive(it.market),
                     "close" to JsonPrimitive(it.close), "nOk" to JsonPrimitive(it.nOk), "buy" to JsonPrimitive(it.buy))
             }),
+            "symbols" to JsonArray(symbols.map { JsonArray(listOf(JsonPrimitive(it.ticker), JsonPrimitive(it.name), JsonPrimitive(it.market))) }),
         )
         return Json { prettyPrint = true }.encodeToString(JsonObject.serializer(), root)
     }
@@ -62,6 +65,11 @@ data class ScanSummary(
                     ScanCandidate(s(o, "ticker"), s(o, "name"), s(o, "market"),
                         (o["close"] as? JsonPrimitive)?.contentOrNull?.toDoubleOrNull() ?: Double.NaN,
                         i(o, "nOk"), (o["buy"] as? JsonPrimitive)?.booleanOrNull ?: false)
+                } ?: emptyList(),
+                (r["symbols"] as? JsonArray)?.mapNotNull { e ->
+                    val a = e as? JsonArray ?: return@mapNotNull null
+                    fun at(i: Int) = (a.getOrNull(i) as? JsonPrimitive)?.contentOrNull ?: ""
+                    StockInfo(at(0), at(1), at(2)).takeIf { it.ticker.isNotEmpty() }
                 } ?: emptyList(),
             )
         }
@@ -125,6 +133,11 @@ object MarketScan {
             ),
             indexes = idx.mapValues { (_, s) -> "일봉 ${st(s.daily)} / 주봉 ${st(s.weekly)}" },
             candidates = cands,
+            // 해외는 시세 응답의 실제 시장(NYSE/NASDAQ/OTC)으로 갱신
+            symbols = run {
+                val real = ok.associate { it.info.ticker to it.info }
+                universe.map { u -> real[u.ticker]?.let { r -> u.copy(name = r.name, market = r.market) } ?: u }
+            },
         )
     }
 }

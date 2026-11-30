@@ -10,11 +10,11 @@ import kotlin.math.abs
  *     추세선 시작부터 최근 조정 직전까지 종가가 선 아래로 허용폭 넘게 내려간 적이 없어야 함.
  *     허용폭 = max(선 값의 3%, 차트 높이의 2%) — 눈으로 볼 때 닿아 보이는 정도
  *  2) 상단선: 하단선과 평행, 하단선 값의 10% 위
- *  3) 마지막 종가가 하단선 ~ 상단선 사이면 그 차트는 매수권
+ *  3) 마지막 봉의 종가·저가가 모두 하단선 ~ 상단선 사이면 매수권, 둘 다 하단선 아래면 매도권
  * 매수권 = 종목 일봉·주봉 + 지수 일봉·주봉 4개 차트 모두 매수권 ([BuyZone]).
  */
 enum class ChannelStatus(val label: String, val order: Int) {
-    IN("매수권", 0), BELOW("지지선 이탈", 1), ABOVE("채널 위", 2)
+    IN("매수권", 0), TOUCH("지지선 걸침", 1), SELL("매도권", 2), ABOVE("채널 위", 3)
 }
 
 data class ChannelParams(
@@ -70,6 +70,7 @@ data class Channel(
     fun supportAt(t: Int) = if (t < a) Double.NaN else startLow + slope * (t - a)
     fun upperAt(t: Int) = supportAt(t) + offset
     val ok get() = status == ChannelStatus.IN
+    val sell get() = status == ChannelStatus.SELL
 }
 
 object TrendChannel {
@@ -124,10 +125,13 @@ object TrendChannel {
         val sup = low[a] + slope * (n - 1 - a)
         val upper = sup * (1 + p.width)
         val c = close[n - 1]
+        // 마지막 봉의 종가·저가 기준: 둘 다 채널 안 → 매수권, 둘 다 지지선 아래 → 매도권
+        val lo = low[n - 1]
         val status = when {
-            c < sup -> ChannelStatus.BELOW
-            c <= upper -> ChannelStatus.IN
-            else -> ChannelStatus.ABOVE
+            c > upper -> ChannelStatus.ABOVE
+            c < sup -> ChannelStatus.SELL
+            lo >= sup -> ChannelStatus.IN
+            else -> ChannelStatus.TOUCH
         }
         var recentHigh = Double.NEGATIVE_INFINITY
         for (t in maxOf(0, n - p.pullback) until n) recentHigh = maxOf(recentHigh, close[t])
@@ -157,6 +161,8 @@ data class IndexState(val market: String, val series: StockSeries, val daily: Ch
     val ok get() = daily?.ok == true && weekly?.ok == true
 }
 
+enum class Verdict(val label: String) { BUY("매수권"), SELL("매도권"), HOLD("관망") }
+
 data class BuyZoneResult(
     val info: StockInfo,
     val close: Double,
@@ -168,6 +174,14 @@ data class BuyZoneResult(
     val buy get() = nOk == 4
     /** 종목 일봉·주봉만 매수권 (지수 조건 제외) */
     val stockOk get() = ok(Check.STOCK_DAILY) && ok(Check.STOCK_WEEKLY)
+    fun sell(c: Check) = channels[c]?.sell == true
+
+    /** 종합 판정: 4개 차트 모두 매수권 → 매수권 / 종목 일봉·주봉 중 하나라도 매도권 → 매도권 / 그 외 관망 */
+    val verdict: Verdict get() = when {
+        buy -> Verdict.BUY
+        sell(Check.STOCK_DAILY) || sell(Check.STOCK_WEEKLY) -> Verdict.SELL
+        else -> Verdict.HOLD
+    }
 }
 
 object BuyZone {

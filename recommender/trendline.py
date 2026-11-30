@@ -6,7 +6,8 @@
      - 연 20% 이상 오르는 선, 저점 접점 3회 이상
      - 허용폭 = max(선 값의 3%, 차트 높이(기간 최고가-최저가)의 2%) → 눈으로 '닿아 보이는' 정도
   2) 상단선: 하단선과 평행, 현재 하단선 값의 10% 위 (조정 가능)
-  3) 마지막 종가가 하단선 이상 ~ 상단선 이하이면 그 차트는 '매수권'
+  3) 마지막 봉의 종가와 저가가 모두 하단선 ~ 상단선 사이면 그 차트는 '매수권',
+     종가와 저가가 모두 하단선 아래면 '매도권'
 
 매수권 = 종목 일봉, 종목 주봉, 지수 일봉, 지수 주봉 네 차트가 모두 매수권일 때.
 가격 축은 일반 증권사 차트처럼 선형이며, 두 선은 같은 기울기(평행)입니다.
@@ -19,7 +20,9 @@ import numpy as np
 import pandas as pd
 
 STATUS_IN = "매수권"
-STATUS_BELOW = "지지선 이탈"
+STATUS_TOUCH = "지지선 걸침"   # 종가는 채널 안, 저가가 지지선 아래
+STATUS_SELL = "매도권"         # 종가·저가 모두 지지선 아래
+STATUS_BELOW = STATUS_SELL     # (이전 이름 호환)
 STATUS_ABOVE = "채널 위"
 
 
@@ -114,7 +117,16 @@ def fit_channel(bars: pd.DataFrame, p: ChannelParams = WEEKLY) -> dict | None:
     sup = low[a] + slope * (n - 1 - a)
     upper = sup * (1 + p.width)
     c = close[-1]
-    status = STATUS_BELOW if c < sup else (STATUS_IN if c <= upper else STATUS_ABOVE)
+    lo = low[-1]
+    # 마지막 봉의 종가·저가 기준: 둘 다 채널 안 → 매수권, 둘 다 지지선 아래 → 매도권
+    if c > upper:
+        status = STATUS_ABOVE
+    elif c < sup:
+        status = STATUS_SELL
+    elif lo >= sup:
+        status = STATUS_IN
+    else:
+        status = STATUS_TOUCH
     recent_high = close[-p.pullback:].max()
     return {
         "status": status,

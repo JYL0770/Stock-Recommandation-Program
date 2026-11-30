@@ -86,7 +86,7 @@ def test_backtest(demo):
 
 
 # ---------------------------------------------------------------- 주봉 추세선 채널
-from recommender.trendline import STATUS_BELOW, STATUS_IN, fit_channel, weekly  # noqa: E402
+from recommender.trendline import STATUS_IN, STATUS_SELL, STATUS_TOUCH, fit_channel, weekly  # noqa: E402
 
 
 def _weekly_channel(after):
@@ -109,7 +109,13 @@ def test_trend_channel_pullback_into_zone():
 
 
 def test_trend_channel_breakdown():
-    assert fit_channel(_weekly_channel(lambda line: line * 0.9))["status"] == STATUS_BELOW
+    assert fit_channel(_weekly_channel(lambda line: line * 0.9))["status"] == STATUS_SELL
+
+
+def test_trend_channel_touch_is_not_buy():
+    w = _weekly_channel(lambda line: line * 1.04)
+    w.loc[w.index[-1], "low"] = (100 + 2 * 129) * 0.97      # 저가만 지지선 아래
+    assert fit_channel(w)["status"] == STATUS_TOUCH
 
 
 def test_weekly_resample():
