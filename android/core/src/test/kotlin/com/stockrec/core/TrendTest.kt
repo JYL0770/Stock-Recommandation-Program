@@ -154,8 +154,8 @@ class TrendTest {
             checkChannel("$t 실제 일봉", TrendChannel.daily(StockInfo(t), bars), e.getValue("daily"))
             checkChannel("$t 실제 주봉", TrendChannel.weeklyChannel(StockInfo(t), bars), e.getValue("weekly"))
         }
-        assertEquals("1차 매도권", TrendChannel.weeklyChannel(StockInfo("028050"),
-            real.getValue("028050").map { Bar(LocalDate.parse(it[2]), it[3].toDouble(), it[4].toDouble(), it[5].toDouble(), it[6].toDouble(), 0.0) })?.label)
+        assertEquals("5차 매도권", TrendChannel.weeklyChannel(StockInfo("012450"),
+            real.getValue("012450").map { Bar(LocalDate.parse(it[2]), it[3].toDouble(), it[4].toDouble(), it[5].toDouble(), it[6].toDouble(), 0.0) })?.label)
     }
 
     /** 실제 시장 스캔 (CI 에서 NETWORK_TESTS=1). 결과를 TREND| 로 출력 */

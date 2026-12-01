@@ -11,7 +11,7 @@ import kotlin.math.abs
  *  2) 기본 평행선: 과거 최저가 직전(주봉 8주 / 일봉 20일)의 최고가를 지나는 선
  *  3) 과거 → 현재로 진행하며 관리
  *     - 규칙1: 지지선 아래로 내려가도 반등(저점 확정) 전에는 기울기 그대로 연장, 반등하면 과거 최저가 ↔ 반등 저점으로 다시 긋기
- *     - 규칙2: 맨 위 선 위로 올라간 뒤 꺾이면(고점 확정) 같은 기울기 선을 그 고점에 추가 → 위에서부터 1차, 2차, … 선
+ *     - 규칙2: 종가·저가가 모두 맨 위 선 위로 올라간 뒤 꺾이면(고점 확정) 같은 기울기 선을 그 고점에 추가 → 위에서부터 1차, 2차, … 선
  *  4) 판정(마지막 봉): 기본 채널 안(종가·저가) → 매수권, 종가가 지지선 아래 → 매도권,
  *     i차 선 위에서 버팀 → i차 매수권, i차 선을 깨고 아직 반등 없음 → i차 매도권
  */
@@ -132,6 +132,7 @@ object TrendChannel {
         var r = -1
         var slope = Double.NaN
         var broken = false
+        var aboveAt = -1   // 마지막 선 추가 이후, 종가·저가가 모두 맨 위 선 위로 처음 올라간 봉
         for (t in a + 1 until n) {
             val q = t - k
             val pl = pivLow(q, t)
@@ -145,10 +146,12 @@ object TrendChannel {
                 if (low[q] <= low[a]) return null
                 r = q; slope = (low[r] - low[a]) / (r - a); broken = false
             }
-            if (ph && q > r) {                                    // 규칙2: 맨 위 선 돌파 후 꺾임 → 선 추가
+            val lt = low[a] + slope * (t - a)
+            if (aboveAt < 0 && low[t] > anchors.maxOf { (i, h) -> lt + h - (low[a] + slope * (i - a)) }) aboveAt = t
+            if (ph && q > r && aboveAt in 0..q) {                 // 규칙2: 봉 전체가 맨 위 선을 넘은 뒤 꺾임 → 선 추가
                 val lq = low[a] + slope * (q - a)
                 val top = anchors.maxOf { (i, h) -> lq + h - (low[a] + slope * (i - a)) }
-                if (high[q] > top) anchors += q to high[q]
+                if (high[q] > top) { anchors += q to high[q]; aboveAt = -1 }
             }
         }
         if (slope.isNaN()) return null

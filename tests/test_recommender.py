@@ -147,10 +147,11 @@ def test_real_charts_tier_verdicts():
         d, w = channels_of(g)
         got[t] = (d and d["status"], w and w["status"])
     assert got["000660"] == ("매도권", "매도권")          # SK하이닉스: 지지선 이탈 후 반등 없음
-    assert got["028050"][1] == "1차 매도권"                # 삼성E&A 주봉
-    assert got["012450"][1] == "7차 매도권"                # 한화에어로스페이스 주봉
-    assert got["161890"][0] == "4차 매수권"                # 한국콜마 일봉
-    assert got["340570"][0] == "3차 매수권"                # 티앤엘 일봉
+    assert got["012450"][1] == "5차 매도권"                # 한화에어로스페이스 주봉
+    assert got["015760"][1] == "4차 매도권"                # 한국전력 주봉
+    assert got["066570"][1] == "2차 매도권"                # LG전자 주봉
+    assert got["340570"][0] == "2차 매수권"                # 티앤엘 일봉
+    assert got["028050"][1] == "채널 위"                   # 삼성E&A 주봉: 꼬리만 넘은 고점 → 선 추가 없음
 
 def test_weekly_resample():
     d = _series("A", [10, 11, 12, 13, 14, 15, 16])  # 2023-01-02(월) ~ 01-10(화)

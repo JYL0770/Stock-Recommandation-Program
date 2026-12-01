@@ -138,7 +138,7 @@ fun SettingsScreen(
                 Text("• 지지선: 과거 최저가와 최근 최저가를 잇는 선 (일봉 최근 1년 / 주봉 최근 3년)\n" +
                     "• 평행선: 과거 최저가 직전 최고가를 지나는 같은 기울기 선\n" +
                     "• 지지선 아래로 내려가도 반등 전에는 선을 그대로 연장, 반등하면 다시 긋기\n" +
-                    "• 맨 위 선을 넘었다가 꺾이면 그 고점에 선을 추가 → 위에서부터 1차, 2차, … 매수·매도 기준선",
+                    "• 종가·저가가 모두 맨 위 선을 넘었다가 꺾이면 그 고점에 선을 추가 → 위에서부터 1차, 2차, … 매수·매도 기준선",
                     style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }

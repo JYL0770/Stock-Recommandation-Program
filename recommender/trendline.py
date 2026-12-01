@@ -8,7 +8,7 @@
   3) 과거 → 현재로 진행하며 선을 관리
      - 규칙1: 가격이 지지선 아래로 내려가도 반등(저점 확정) 전에는 선을 바꾸지 않고 기울기 그대로 연장.
               반등하면 과거 최저가 ↔ 반등 저점으로 다시 긋기
-     - 규칙2: 가격이 맨 위 선 위로 올라간 뒤 꺾여 내려오면(고점 확정) 같은 기울기 선을 그 고점에 하나 더 긋기
+     - 규칙2: 종가와 저가가 모두 맨 위 선 위로 올라간 뒤 꺾여 내려오면(고점 확정) 같은 기울기 선을 그 고점에 하나 더 긋기
        → 추가된 선은 위에서부터 1차, 2차, … 매수·매도 기준선
   4) 판정 (마지막 봉 기준)
      - 기본 채널: 종가·저가 모두 지지선~평행선 사이 → 매수권, 종가가 지지선 아래 → 매도권
@@ -122,6 +122,7 @@ def fit_channel(bars: pd.DataFrame, p: ChannelParams = WEEKLY) -> dict | None:
     r = None
     slope = None
     broken = False
+    above_at = None      # 마지막 선 추가 이후, 종가·저가가 모두 맨 위 선 위로 처음 올라간 봉
     for t in range(a + 1, n):
         q = t - k
         pl = piv_low(q, t)
@@ -139,11 +140,15 @@ def fit_channel(bars: pd.DataFrame, p: ChannelParams = WEEKLY) -> dict | None:
             r = q
             slope = (low[r] - low[a]) / (r - a)
             broken = False
-        if ph and q > r:                        # 규칙2: 맨 위 선 돌파 후 꺾임 → 선 추가
+        lt = low[a] + slope * (t - a)
+        if above_at is None and low[t] > max(lt + h - (low[a] + slope * (i - a)) for i, h in anchors):
+            above_at = t                        # 종가·저가 모두 맨 위 선 위 (저가 > 선 ⇒ 종가 > 선)
+        if ph and q > r and above_at is not None and above_at <= q:   # 규칙2: 봉 전체가 맨 위 선을 넘은 뒤 꺾임 → 선 추가
             lq = low[a] + slope * (q - a)
             top = max(lq + h - (low[a] + slope * (i - a)) for i, h in anchors)
             if high[q] > top:
                 anchors.append((q, high[q]))
+                above_at = None
     if slope is None:
         return None
 
