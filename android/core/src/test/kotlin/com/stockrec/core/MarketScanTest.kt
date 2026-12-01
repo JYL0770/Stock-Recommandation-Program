@@ -35,5 +35,10 @@ class MarketScanTest {
         assertTrue(UsUniverse.isStockName("Apple Inc. Common Stock"))
         assertFalse(UsUniverse.isStockName("Acme Corp Warrants"))
         assertFalse(UsUniverse.isStockName("XYZ Acquisition Corp Units"))
+        assertFalse(UsUniverse.isStockName("Eaton Vance Tax-Managed Global Diversified Equity Income Fund"))
+        assertFalse(UsUniverse.isStockName("The Mexico Fund, Inc."))
+        assertFalse(UsUniverse.isStockName("New America Acquisition I Corp. Class A Ordinary Shares"))
+        assertTrue(UsUniverse.isStockName("Garmin Ltd. Common Stock"))
+        assertTrue(UsUniverse.isStockName("Northern Trust Corporation Common Stock"))
     }
 }

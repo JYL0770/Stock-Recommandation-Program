@@ -12,11 +12,14 @@ import java.net.URL
  * 미국 전체 종목 목록 (서버 스캔용).
  *  - NYSE·NASDAQ·AMEX: Nasdaq 종목 스크리너 (실패 시 nasdaqtrader 심볼 목록)
  *  - OTC·핑크시트: nasdaqtrader OTC 목록 + 해외 대형주 ADR 등 기본 목록 ([Universe.US_OTC])
- * 워런트·유닛·권리·우선주와 ETF 는 제외합니다. 시장 구분(NYSE/NASDAQ/OTC)은 시세 응답에서 다시 정합니다.
+ * 워런트·유닛·권리·우선주, ETF, 펀드(폐쇄형 포함), 스팩(기업인수목적회사)은 제외합니다. 시장 구분(NYSE/NASDAQ/OTC)은 시세 응답에서 다시 정합니다.
  */
 object UsUniverse {
     private const val UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
-    private val EXCLUDE_NAME = Regex("""(?i)\b(warrants?|units?|rights?|preferred|depositary shares? representing|notes due|debentures)\b""")
+    private val EXCLUDE_NAME = Regex(
+        """(?i)\b(warrants?|units?|rights?|preferred|depositary shares? representing|notes due|debentures|fund|""" +
+            """acquisition(\s+[ivx0-9]+)?\s+(corp|corporation|company|co|ltd|limited|inc)|municipal|closed[- ]end)\b"""
+    )
 
     fun all(log: (String) -> Unit = ::println): List<StockInfo> {
         val listed = runCatching { fromScreener() }.onFailure { log("스크리너 실패: $it") }.getOrDefault(emptyList())
