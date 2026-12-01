@@ -20,7 +20,11 @@ import java.util.concurrent.atomic.AtomicInteger
  * 모든 종목의 일봉을 받아 4개 차트 판정을 하고, 종목 일봉·주봉을 모두 만족한 '후보'만 JSON 으로 저장합니다.
  * 앱은 이 후보 목록을 받아 최신 시세로 다시 판정합니다 (휴대폰에서 수천 종목을 받지 않아도 됨).
  */
-data class ScanCandidate(val ticker: String, val name: String, val market: String, val close: Double, val nOk: Int, val buy: Boolean)
+data class ScanCandidate(
+    val ticker: String, val name: String, val market: String, val close: Double, val nOk: Int, val buy: Boolean,
+    /** 일봉·주봉 판정과 추세선 기울기(도) */
+    val dStatus: String = "", val wStatus: String = "", val dAngle: Double = Double.NaN, val wAngle: Double = Double.NaN,
+)
 
 data class ScanSummary(
     val region: String,
@@ -44,7 +48,10 @@ data class ScanSummary(
             "indexes" to JsonObject(indexes.mapValues { JsonPrimitive(it.value) }),
             "candidates" to JsonArray(candidates.map {
                 o("ticker" to JsonPrimitive(it.ticker), "name" to JsonPrimitive(it.name), "market" to JsonPrimitive(it.market),
-                    "close" to JsonPrimitive(it.close), "nOk" to JsonPrimitive(it.nOk), "buy" to JsonPrimitive(it.buy))
+                    "close" to JsonPrimitive(it.close), "nOk" to JsonPrimitive(it.nOk), "buy" to JsonPrimitive(it.buy),
+                    "dStatus" to JsonPrimitive(it.dStatus), "wStatus" to JsonPrimitive(it.wStatus),
+                    "dAngle" to JsonPrimitive(if (it.dAngle.isNaN()) 0.0 else it.dAngle),
+                    "wAngle" to JsonPrimitive(if (it.wAngle.isNaN()) 0.0 else it.wAngle))
             }),
             "symbols" to JsonArray(symbols.map { JsonArray(listOf(JsonPrimitive(it.ticker), JsonPrimitive(it.name), JsonPrimitive(it.market))) }),
         )
@@ -64,7 +71,10 @@ data class ScanSummary(
                     val o = e as? JsonObject ?: return@mapNotNull null
                     ScanCandidate(s(o, "ticker"), s(o, "name"), s(o, "market"),
                         (o["close"] as? JsonPrimitive)?.contentOrNull?.toDoubleOrNull() ?: Double.NaN,
-                        i(o, "nOk"), (o["buy"] as? JsonPrimitive)?.booleanOrNull ?: false)
+                        i(o, "nOk"), (o["buy"] as? JsonPrimitive)?.booleanOrNull ?: false,
+                        s(o, "dStatus"), s(o, "wStatus"),
+                        (o["dAngle"] as? JsonPrimitive)?.contentOrNull?.toDoubleOrNull() ?: Double.NaN,
+                        (o["wAngle"] as? JsonPrimitive)?.contentOrNull?.toDoubleOrNull() ?: Double.NaN)
                 } ?: emptyList(),
                 (r["symbols"] as? JsonArray)?.mapNotNull { e ->
                     val a = e as? JsonArray ?: return@mapNotNull null
@@ -116,7 +126,9 @@ object MarketScan {
 
         fun st(c: Channel?) = c?.status?.label ?: "추세선 없음"
         val cands = BuyZone.sort(ok.filter { it.stockOk }).map {
-            ScanCandidate(it.info.ticker, it.info.name, it.info.market, it.close, it.nOk, it.buy)
+            val d = it.channels[Check.STOCK_DAILY]; val w = it.channels[Check.STOCK_WEEKLY]
+            ScanCandidate(it.info.ticker, it.info.name, it.info.market, it.close, it.nOk, it.buy,
+                d?.label ?: "", w?.label ?: "", d?.angle ?: Double.NaN, w?.angle ?: Double.NaN)
         }
         return ScanSummary(
             region = region,
