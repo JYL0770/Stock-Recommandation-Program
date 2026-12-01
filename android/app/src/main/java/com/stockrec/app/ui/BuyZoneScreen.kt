@@ -346,7 +346,7 @@ fun ChannelChart(c: Channel, title: String, modifier: Modifier = Modifier) {
         Legend(buildList {
             add("종가" to MaterialTheme.colorScheme.onSurface)
             add("지지선·평행선" to ChannelRed)
-            if (c.extras.isNotEmpty()) add("1~${c.extras.size}차 선" to TierOrange)
+            if (c.extras.isNotEmpty()) add((if (c.extras.size == 1) "1차 선" else "1~${c.extras.size}차 선") to TierOrange)
         })
         LineChart(
             buildList {
