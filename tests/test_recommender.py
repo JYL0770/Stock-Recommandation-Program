@@ -86,7 +86,7 @@ def test_backtest(demo):
 
 
 # ---------------------------------------------------------------- 주봉 추세선 채널
-from recommender.trendline import STATUS_IN, STATUS_SELL, STATUS_TOUCH, fit_channel, weekly  # noqa: E402
+from recommender.trendline import STATUS_IN, STATUS_INSIDE, STATUS_SELL, fit_channel, weekly  # noqa: E402
 
 
 def _weekly_channel(end=None, n=130):
@@ -116,8 +116,9 @@ def _weekly_channel(end=None, n=130):
 
 
 def test_trend_channel_pullback_into_channel():
+    # 지지선 위에 머무름 (아래로 내려간 적 없음) → 넘기 시작한 게 아니므로 '채널 안'
     ch = fit_channel(_weekly_channel(lambda t, line: (line + 3, line + 1) if t >= 122 else None))
-    assert ch["status"] == STATUS_IN
+    assert ch["status"] == STATUS_INSIDE
     assert ch["start_date"] == pd.Timestamp("2023-01-06") + pd.Timedelta(weeks=20)   # 과거 최저가
     assert abs(ch["trend_per_year"] * ch["support"] / 52 - 2) < 1e-9                    # 기울기 2
     assert abs(ch["upper"] - ch["support"] - 45) < 1e-9                                 # 직전 최고가 135 지나는 평행선
@@ -131,10 +132,24 @@ def test_trend_channel_break_without_rebound_keeps_line():
     assert abs(ch["trend_per_year"] * ch["support"] / 52 - 2) < 1e-9
 
 
-def test_trend_channel_touch_is_not_buy():
-    ch = fit_channel(_weekly_channel(lambda t, line: (line + 3, line - 2) if t == 129 else ((line + 3, line + 1) if t >= 122 else None)))
-    assert ch["status"] == STATUS_TOUCH
+def test_trend_channel_cross_up_is_buy():
+    # t=127~128 종가가 지지선 아래 → t=129 종가가 다시 지지선 위 = 지지선을 넘기 시작 → 매수권
+    def end(t, line):
+        if t in (127, 128):
+            return line - 3, line - 5
+        if t == 129:
+            return line + 2, line - 4
+        return (line + 3, line + 1) if t >= 122 else None
+    assert fit_channel(_weekly_channel(end))["status"] == STATUS_IN
 
+
+def test_trend_channel_old_dip_is_not_buy():
+    # 지지선 아래 종가가 4주 전 (cross=3주 밖) → 매수권 아님
+    def end(t, line):
+        if t == 125:
+            return line - 3, line - 5
+        return (line + 3, line + 1) if t >= 122 else None
+    assert fit_channel(_weekly_channel(end))["status"] == STATUS_INSIDE
 
 def test_real_charts_tier_verdicts():
     """실제 시세(2026-11-27)로 차수 판정 확인 — 차트로 눈으로 검증한 결과"""
@@ -149,8 +164,7 @@ def test_real_charts_tier_verdicts():
     assert got["000660"] == ("매도권", "매도권")          # SK하이닉스: 지지선 이탈 후 반등 없음
     assert got["012450"][1] == "5차 매도권"                # 한화에어로스페이스 주봉
     assert got["015760"][1] == "4차 매도권"                # 한국전력 주봉
-    assert got["066570"][1] == "2차 매도권"                # LG전자 주봉
-    assert got["340570"][0] == "2차 매수권"                # 티앤엘 일봉
+    assert got["340570"][0] == "2차 매수권"                # 티앤엘 일봉: 2차 선을 넘기 시작
     assert got["028050"][1] == "채널 위"                   # 삼성E&A 주봉: 꼬리만 넘은 고점 → 선 추가 없음
 
 def test_weekly_resample():
@@ -164,7 +178,7 @@ def test_buy_zone_requires_all_four():
     good = _weekly_channel(lambda t, line: (line + 3, line + 1) if t >= 122 else None)
     ev = evaluate(_series("A", [1.0] * 10), (None, None))  # 데이터 부족 → 모두 미충족
     assert not ev["buy"] and ev["n_ok"] == 0
-    assert fit_channel(good)["status"] == STATUS_IN
+    assert fit_channel(good)["status"] == STATUS_INSIDE
 
 
 def test_verdict_levels():

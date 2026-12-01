@@ -33,7 +33,7 @@
   },
   "900010": {
    "weekly": {
-    "status": "매수권",
+    "status": "채널 안",
     "tier": 0,
     "support": 147888.46153846153,
     "upper": 214166.15384615384,
@@ -47,13 +47,13 @@
     "from_recent_high": -0.483983286908078
    },
    "daily": null,
-   "n_ok": 1,
+   "n_ok": 0,
    "buy": false,
    "verdict": "관망"
   },
   "900020": {
    "weekly": {
-    "status": "매수권",
+    "status": "채널 안",
     "tier": 0,
     "support": 58837.441860465115,
     "upper": 94184.88372093023,
@@ -64,13 +64,13 @@
     "from_recent_high": -0.3249051833122629
    },
    "daily": null,
-   "n_ok": 1,
+   "n_ok": 0,
    "buy": false,
    "verdict": "관망"
   },
   "900030": {
    "weekly": {
-    "status": "매수권",
+    "status": "채널 안",
     "tier": 0,
     "support": 4511.132075471698,
     "upper": 5628.679245283019,
@@ -95,13 +95,13 @@
     "trend_per_year": 0.3836485109274148,
     "from_recent_high": -0.2075471698113207
    },
-   "n_ok": 1,
+   "n_ok": 0,
    "buy": false,
    "verdict": "관망"
   },
   "900040": {
    "weekly": {
-    "status": "매수권",
+    "status": "채널 안",
     "tier": 0,
     "support": 340277.21153846156,
     "upper": 387519.32692307694,
@@ -114,7 +114,7 @@
     "from_recent_high": -0.24768649077729732
    },
    "daily": {
-    "status": "매수권",
+    "status": "채널 안",
     "tier": 0,
     "support": 336132.5581395349,
     "upper": 455223.48837209307,
@@ -126,9 +126,9 @@
     "trend_per_year": 0.31940887108491245,
     "from_recent_high": -0.28980477223427337
    },
-   "n_ok": 2,
+   "n_ok": 0,
    "buy": false,
-   "verdict": "약 매수권"
+   "verdict": "관망"
   },
   "900050": {
    "weekly": {
@@ -160,7 +160,7 @@
   "900060": {
    "weekly": null,
    "daily": {
-    "status": "매수권",
+    "status": "채널 안",
     "tier": 0,
     "support": 117400.41916167665,
     "upper": 134065.08982035928,
@@ -172,14 +172,14 @@
     "trend_per_year": 0.44318155736011716,
     "from_recent_high": -0.26235469448584203
    },
-   "n_ok": 1,
+   "n_ok": 0,
    "buy": false,
    "verdict": "관망"
   },
   "900070": {
    "weekly": null,
    "daily": {
-    "status": "매수권",
+    "status": "채널 안",
     "tier": 0,
     "support": 641437.5609756098,
     "upper": 731583.0487804879,
@@ -189,7 +189,7 @@
     "trend_per_year": 1.0167124606543076,
     "from_recent_high": -0.1173228639015147
    },
-   "n_ok": 1,
+   "n_ok": 0,
    "buy": false,
    "verdict": "관망"
   },
@@ -203,7 +203,7 @@
   "900090": {
    "weekly": null,
    "daily": {
-    "status": "매수권",
+    "status": "채널 안",
     "tier": 0,
     "support": 277886.2857142857,
     "upper": 303779.14285714284,
@@ -213,13 +213,13 @@
     "trend_per_year": 0.5555078027805824,
     "from_recent_high": -0.05033700476738456
    },
-   "n_ok": 1,
+   "n_ok": 0,
    "buy": false,
    "verdict": "관망"
   },
   "900100": {
    "weekly": {
-    "status": "매수권",
+    "status": "채널 안",
     "tier": 0,
     "support": 24053.46153846154,
     "upper": 43786.153846153844,
@@ -230,7 +230,7 @@
     "from_recent_high": -0.24565025066352109
    },
    "daily": {
-    "status": "매수권",
+    "status": "채널 안",
     "tier": 0,
     "support": 24053.543307086613,
     "upper": 34425.11811023622,
@@ -240,9 +240,9 @@
     "trend_per_year": 0.0008249312557286893,
     "from_recent_high": -0.2598379629629629
    },
-   "n_ok": 2,
+   "n_ok": 0,
    "buy": false,
-   "verdict": "약 매수권"
+   "verdict": "관망"
   },
   "900110": {
    "weekly": null,
@@ -254,7 +254,7 @@
   "900120": {
    "weekly": null,
    "daily": {
-    "status": "지지선 걸침",
+    "status": "채널 안",
     "tier": 0,
     "support": 37052.0,
     "upper": 46282.5,
@@ -484,8 +484,8 @@
     "from_recent_high": -0.5178217821782178
    },
    "weekly": {
-    "status": "2차 매도권",
-    "tier": 2,
+    "status": "평행선 매수권",
+    "tier": 0,
     "support": 111912.5,
     "upper": 134337.5,
     "extras": [
@@ -522,7 +522,7 @@
   "161890": {
    "name": "한국콜마",
    "daily": {
-    "status": "채널 위",
+    "status": "평행선 위",
     "tier": 0,
     "support": 97880.0,
     "upper": 112338.46153846153,
@@ -555,7 +555,7 @@
     "from_recent_high": -0.10746268656716418
    },
    "weekly": {
-    "status": "채널 위",
+    "status": "평행선 매수권",
     "tier": 0,
     "support": 22367.337837837837,
     "upper": 26624.459459459456,

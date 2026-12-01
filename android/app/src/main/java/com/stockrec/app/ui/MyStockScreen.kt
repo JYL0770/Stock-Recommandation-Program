@@ -94,8 +94,8 @@ fun verdictReason(r: BuyZoneResult): String {
     fun others(cs: List<Check>) = cs.joinToString(", ") { "${it.label} ${statusText(r.channels[it])}" }
     val idx = listOf(Check.INDEX_DAILY, Check.INDEX_WEEKLY)
     return when (r.verdict) {
-        Verdict.STRONG_BUY -> "종목·지수의 일봉·주봉 4개 차트 모두 종가와 저가가 추세선 채널 안에 있습니다."
-        Verdict.WEAK_BUY -> "종목 일봉·주봉은 종가와 저가가 채널 안이지만 지수가 조건 미충족 (${others(idx.filterNot { r.ok(it) })})."
+        Verdict.STRONG_BUY -> "종목·지수의 일봉·주봉 4개 차트 모두 바로 아래 추세선을 넘기 시작했습니다."
+        Verdict.WEAK_BUY -> "종목 일봉·주봉이 바로 아래 추세선을 넘기 시작했지만 지수가 조건 미충족 (${others(idx.filterNot { r.ok(it) })})."
         Verdict.STRONG_SELL -> "종목·지수의 일봉·주봉 4개 차트 모두 종가와 저가가 지지선 아래로 내려갔습니다."
         Verdict.WEAK_SELL -> "종목 일봉·주봉 모두 종가와 저가가 지지선 아래로 내려갔습니다 (지수: ${others(idx)})."
         Verdict.HOLD -> "종목 일봉·주봉 상태가 엇갈립니다 · " + others(listOf(Check.STOCK_DAILY, Check.STOCK_WEEKLY))
@@ -132,8 +132,8 @@ fun MyStockScreen(
         item {
             Text(
                 "보유·관심 종목을 추가하면 추세선 채널로 평가합니다.\n" +
-                    "• 강 매수권: 종목·지수의 일봉·주봉 4개 차트 모두 마지막 봉의 종가·저가가 채널 안\n" +
-                    "• 약 매수권: 종목 일봉·주봉 모두 종가·저가가 채널 안 (지수는 미충족)\n" +
+                    "• 강 매수권: 종목·지수의 일봉·주봉 4개 차트 모두 바로 아래 추세선을 넘기 시작\n" +
+                    "• 약 매수권: 종목 일봉·주봉 모두 바로 아래 추세선을 넘기 시작 (지수는 미충족)\n" +
                     "• 강 매도권: 4개 차트 모두 종가·저가가 지지선 아래\n" +
                     "• 약 매도권: 종목 일봉·주봉 모두 종가·저가가 지지선 아래\n" +
                     "• 관망: 그 외",

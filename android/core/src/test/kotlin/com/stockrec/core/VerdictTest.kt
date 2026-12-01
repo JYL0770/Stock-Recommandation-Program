@@ -17,7 +17,7 @@ class VerdictTest {
 
     @Test
     fun fiveLevels() {
-        val IN = ChannelStatus.IN; val SELL = ChannelStatus.SELL; val TOUCH = ChannelStatus.TOUCH
+        val IN = ChannelStatus.IN; val SELL = ChannelStatus.SELL; val TOUCH = ChannelStatus.INSIDE
         assertEquals(Verdict.STRONG_BUY, verdict(IN, IN, IN, IN))
         assertEquals(Verdict.WEAK_BUY, verdict(IN, IN, null, SELL))
         assertEquals(Verdict.STRONG_SELL, verdict(SELL, SELL, SELL, SELL))

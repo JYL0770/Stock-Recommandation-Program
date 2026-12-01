@@ -99,7 +99,7 @@ fun BuyZoneScreen(
                 }
             }
             Text(
-                "상승 추세의 저점을 가장 많이 잇는 지지선과 그 위 평행선 사이에 마지막 봉의 종가와 저가가 모두 있으면 그 차트는 매수권입니다. " +
+                "가격이 바로 아래 추세선(지지선·평행선·1차~n차 선)을 넘기 시작하면(최근 3주/5일 안에 선 아래 종가 → 지금은 선 위) 그 차트는 매수권입니다. " +
                     "종목·지수의 일봉·주봉 4개 차트가 모두 매수권이면 강 매수권, 종목 일봉·주봉만 매수권이면 약 매수권입니다.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,

@@ -55,14 +55,25 @@ class TrendTest {
         }
 
     @Test
-    fun pullbackIntoChannel() {
+    fun pullbackStaysInsideIsNotBuy() {
         val ch = assertNotNull(TrendChannel.fit(StockInfo("X"), weeklyChannel({ t, line -> if (t >= 122) (line + 3) to (line + 1) else null })))
-        assertEquals(ChannelStatus.IN, ch.status)
-        assertEquals("매수권", ch.label)
+        assertEquals(ChannelStatus.INSIDE, ch.status)                            // 넘기 시작한 게 아님
         assertEquals(LocalDate.of(2023, 1, 6).plusWeeks(20), ch.startDate)      // 과거 최저가
         assertTrue(abs(ch.slope - 2.0) < 1e-9)
         assertTrue(abs(ch.upper - ch.support - 45) < 1e-9)                       // 직전 최고가(135)를 지나는 평행선
         assertTrue(ch.extras.isEmpty())
+    }
+
+    @Test
+    fun crossUpIsBuy() {
+        val ch = assertNotNull(TrendChannel.fit(StockInfo("X"), weeklyChannel({ t, line ->
+            when { t == 127 || t == 128 -> (line - 3) to (line - 5); t == 129 -> (line + 2) to (line - 4); t >= 122 -> (line + 3) to (line + 1); else -> null } })))
+        assertEquals(ChannelStatus.IN, ch.status)
+        assertEquals("매수권", ch.label)
+        // 4주 전 이탈은 '넘기 시작' 아님
+        val old = assertNotNull(TrendChannel.fit(StockInfo("X"), weeklyChannel({ t, line ->
+            when { t == 125 -> (line - 3) to (line - 5); t >= 122 -> (line + 3) to (line + 1); else -> null } })))
+        assertEquals(ChannelStatus.INSIDE, old.status)
     }
 
     @Test
@@ -71,13 +82,6 @@ class TrendTest {
             if (t >= 125) (line - 10 - (t - 125) * 3) to (line - 12 - (t - 125) * 3) else null })))
         assertEquals(ChannelStatus.SELL, ch.status)
         assertTrue(abs(ch.slope - 2.0) < 1e-9)                                   // 반등 전 → 선 유지
-    }
-
-    @Test
-    fun touchIsNotBuy() {
-        val ch = assertNotNull(TrendChannel.fit(StockInfo("X"), weeklyChannel({ t, line ->
-            when { t == 129 -> (line + 3) to (line - 2); t >= 122 -> (line + 3) to (line + 1); else -> null } })))
-        assertEquals(ChannelStatus.TOUCH, ch.status)
     }
 
     @Test
@@ -154,6 +158,8 @@ class TrendTest {
             checkChannel("$t 실제 일봉", TrendChannel.daily(StockInfo(t), bars), e.getValue("daily"))
             checkChannel("$t 실제 주봉", TrendChannel.weeklyChannel(StockInfo(t), bars), e.getValue("weekly"))
         }
+        assertEquals("2차 매수권", TrendChannel.daily(StockInfo("340570"),
+            real.getValue("340570").map { Bar(LocalDate.parse(it[2]), it[3].toDouble(), it[4].toDouble(), it[5].toDouble(), it[6].toDouble(), 0.0) })?.label)
         assertEquals("5차 매도권", TrendChannel.weeklyChannel(StockInfo("012450"),
             real.getValue("012450").map { Bar(LocalDate.parse(it[2]), it[3].toDouble(), it[4].toDouble(), it[5].toDouble(), it[6].toDouble(), 0.0) })?.label)
     }

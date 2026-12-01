@@ -12,17 +12,27 @@ import kotlin.math.abs
  *  3) 과거 → 현재로 진행하며 관리
  *     - 규칙1: 지지선 아래로 내려가도 반등(저점 확정) 전에는 기울기 그대로 연장, 반등하면 과거 최저가 ↔ 반등 저점으로 다시 긋기
  *     - 규칙2: 종가·저가가 모두 맨 위 선 위로 올라간 뒤 꺾이면(고점 확정) 같은 기울기 선을 그 고점에 추가 → 위에서부터 1차, 2차, … 선
- *  4) 판정(마지막 봉): 기본 채널 안(종가·저가) → 매수권, 종가가 지지선 아래 → 매도권,
- *     i차 선 위에서 버팀 → i차 매수권, i차 선을 깨고 아직 반등 없음 → i차 매도권
+ *  4) 판정(마지막 봉): 바로 아래 선을 넘기 시작(최근 3주/5일 안에 그 선 아래 종가 → 지금은 위) → 매수권
+ *     (지지선 → 매수권, 평행선 → 평행선 매수권, i차 선 → i차 매수권),
+ *     종가가 지지선 아래 → 매도권, i차 선을 깨고 아직 반등 없음 → i차 매도권
  */
 enum class ChannelStatus(val label: String, val isBuy: Boolean = false, val isSell: Boolean = false) {
+    /** 지지선을 넘기 시작 */
     IN("매수권", isBuy = true),
-    TOUCH("지지선 걸침"),
+    /** 평행선을 넘기 시작 */
+    IN_UPPER("평행선 매수권", isBuy = true),
+    /** 지지선 ~ 평행선 사이 (넘기 시작한 것 아님) */
+    INSIDE("채널 안"),
+    /** 평행선 ~ 맨 아래 추가선 사이 (넘기 시작한 것 아님) */
+    ON_UPPER("평행선 위"),
     SELL("매도권", isSell = true),
     ABOVE("채널 위"),
+    /** i차 선을 넘기 시작 */
     TIER_BUY("매수권", isBuy = true),
+    /** i차 선을 깨고 반등 없음 */
     TIER_SELL("매도권", isSell = true),
-    TIER_TOUCH("걸침"),
+    /** i차 선 위 (넘기 시작한 것 아님) */
+    TIER_ON("선 위"),
 }
 
 data class ChannelParams(
@@ -31,6 +41,7 @@ data class ChannelParams(
     val prior: Int = 8,          // 과거 최저가 직전 최고가를 찾는 범위
     val minSpan: Int = 26,       // 과거 최저가 ~ 최근 최저가 최소 간격
     val confirm: Int = 3,        // 저점·고점 확정: 이후 n봉 동안 더 낮은(높은) 값 없음
+    val cross: Int = 3,          // 매수권: 최근 n봉 안에 바로 아래 선보다 낮은 종가 → 지금은 그 선 위
     val tolRel: Double = 0.03,
     val tolChart: Double = 0.02,
     val barsPerYear: Int = 52,
@@ -38,7 +49,7 @@ data class ChannelParams(
 ) {
     companion object {
         val WEEKLY = ChannelParams()
-        val DAILY = ChannelParams(lookback = 250, recent = 20, prior = 20, minSpan = 60, confirm = 5, barsPerYear = 252, pullback = 120)
+        val DAILY = ChannelParams(lookback = 250, recent = 20, prior = 20, minSpan = 60, confirm = 5, cross = 5, barsPerYear = 252, pullback = 120)
     }
 }
 
@@ -178,17 +189,23 @@ object TrendChannel {
             return true
         }
 
+        /** 바로 아래 선을 넘기 시작: 최근 cross 봉(마지막 봉 제외) 안에 그 선 아래 종가 (지금 종가는 위) */
+        fun crossedUp(off: Double) = (maxOf(a + 1, n - 1 - p.cross) until n - 1).any { t -> close[t] < L(t) + off }
+
         var tier = 0
         val status = when {
             c < sup -> ChannelStatus.SELL
-            c <= upper -> if (lo >= sup) ChannelStatus.IN else ChannelStatus.TOUCH
-            extras.isEmpty() || c >= extras[0] -> ChannelStatus.ABOVE
+            c < upper -> if (crossedUp(0.0)) ChannelStatus.IN else ChannelStatus.INSIDE
+            extras.isEmpty() || c >= extras[0] ->
+                if (extras.isNotEmpty() && crossedUp(extraOffsets[0])) { tier = 1; ChannelStatus.TIER_BUY } else ChannelStatus.ABOVE
             else -> {
                 val j = (1..extras.size).first { j -> c >= (if (j < extras.size) extras[j] else upper) }
+                val lowerOff = if (j < extras.size) extraOffsets[j] else offsets[0]
                 when {
+                    crossedUp(lowerOff) -> if (j < extras.size) { tier = j + 1; ChannelStatus.TIER_BUY } else ChannelStatus.IN_UPPER
                     brokeWithoutRebound(extraOffsets[j - 1]) -> { tier = j; ChannelStatus.TIER_SELL }
-                    j < extras.size -> { tier = j + 1; if (lo >= extras[j]) ChannelStatus.TIER_BUY else ChannelStatus.TIER_TOUCH }
-                    else -> ChannelStatus.ABOVE
+                    j < extras.size -> { tier = j + 1; ChannelStatus.TIER_ON }
+                    else -> ChannelStatus.ON_UPPER
                 }
             }
         }

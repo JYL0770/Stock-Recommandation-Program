@@ -11,9 +11,10 @@
      - 규칙2: 종가와 저가가 모두 맨 위 선 위로 올라간 뒤 꺾여 내려오면(고점 확정) 같은 기울기 선을 그 고점에 하나 더 긋기
        → 추가된 선은 위에서부터 1차, 2차, … 매수·매도 기준선
   4) 판정 (마지막 봉 기준)
-     - 기본 채널: 종가·저가 모두 지지선~평행선 사이 → 매수권, 종가가 지지선 아래 → 매도권
-     - i차 선: 그 선 위에서 종가·저가가 버티면 i차 매수권,
-               그 선을 종가로 깨고 아직 반등하지 않았으면 i차 매도권
+     - 매수권: 바로 아래 추세선을 '넘기 시작' (최근 3주 / 5일 안에 그 선 아래 종가 → 지금은 위)
+               지지선 → 매수권, 평행선 → 평행선 매수권, i차 선 → i차 매수권
+     - 매도권: 종가가 지지선 아래 / i차 매도권: i차 선을 종가로 깨고 아직 반등 없음
+     - 그 외: 채널 안 · 평행선 위 · i차 선 위 · 채널 위
 """
 from __future__ import annotations
 
@@ -22,20 +23,24 @@ from dataclasses import dataclass
 import numpy as np
 import pandas as pd
 
-STATUS_IN = "매수권"
-STATUS_TOUCH = "지지선 걸침"   # 종가는 채널 안, 저가가 지지선 아래
-STATUS_SELL = "매도권"         # 종가가 지지선 아래 (저가도 아래)
-STATUS_BELOW = STATUS_SELL     # (이전 이름 호환)
-STATUS_ABOVE = "채널 위"
+# 매수권 = 바로 아래 추세선을 '넘기 시작'한 경우 (최근 cross 봉 안에 그 선 아래 종가 → 지금은 위)
+STATUS_IN = "매수권"             # 지지선을 넘기 시작
+STATUS_IN_UPPER = "평행선 매수권"  # 평행선을 넘기 시작
+STATUS_INSIDE = "채널 안"         # 지지선 ~ 평행선 사이 (돌파 아님)
+STATUS_ON_UPPER = "평행선 위"     # 평행선 ~ 맨 아래 추가선 사이 (돌파 아님)
+STATUS_TOUCH = STATUS_INSIDE     # (이전 이름 호환)
+STATUS_SELL = "매도권"           # 종가가 지지선 아래
+STATUS_BELOW = STATUS_SELL       # (이전 이름 호환)
+STATUS_ABOVE = "채널 위"          # 맨 위 선보다 위
 
 
 def tier_label(kind: str, tier: int) -> str:
-    """i차 선 판정 이름: kind = 'buy' | 'sell' | 'touch'"""
-    return f"{tier}차 " + {"buy": "매수권", "sell": "매도권", "touch": "걸침"}[kind]
+    """i차 선 판정 이름: kind = 'buy'(i차 선을 넘기 시작) | 'sell'(i차 선 이탈, 반등 없음) | 'on'(i차 선 위)"""
+    return f"{tier}차 " + {"buy": "매수권", "sell": "매도권", "on": "선 위"}[kind]
 
 
 def is_buy_status(s: str | None) -> bool:
-    return s is not None and (s == STATUS_IN or s.endswith("차 매수권"))
+    return s is not None and s.endswith("매수권")
 
 
 def is_sell_status(s: str | None) -> bool:
@@ -49,6 +54,7 @@ class ChannelParams:
     prior: int = 8            # 과거 최저가 직전 최고가를 찾는 범위
     min_span: int = 26        # 과거 최저가 ~ 최근 최저가 최소 간격
     confirm: int = 3          # 저점·고점 확정: 이후 n봉 동안 더 낮은(높은) 값이 없으면 확정
+    cross: int = 3            # 매수권: 최근 n봉 안에 바로 아래 선보다 낮은 종가가 있었고 지금은 그 선 위
     tol_rel: float = 0.03     # 지지선이 가격을 '뚫는지' 판단 허용폭: 선 값의 3%
     tol_chart: float = 0.02   #   또는 차트 높이의 2% 중 큰 값
     bars_per_year: int = 52
@@ -56,7 +62,7 @@ class ChannelParams:
 
 
 WEEKLY = ChannelParams()
-DAILY = ChannelParams(lookback=250, recent=20, prior=20, min_span=60, confirm=5, bars_per_year=252, pullback=120)
+DAILY = ChannelParams(lookback=250, recent=20, prior=20, min_span=60, confirm=5, cross=5, bars_per_year=252, pullback=120)
 
 
 def weekly(daily: pd.DataFrame) -> pd.DataFrame:
@@ -177,22 +183,35 @@ def fit_channel(bars: pd.DataFrame, p: ChannelParams = WEEKLY) -> dict | None:
                 return False
         return True
 
+    def crossed_up(off):
+        """바로 아래 선을 넘기 시작: 최근 cross 봉(마지막 봉 제외) 안에 그 선 아래 종가가 있었음 (지금 종가는 위)"""
+        return any(close[t] < L(t) + off for t in range(max(a + 1, n - 1 - p.cross), n - 1))
+
+    # 바로 아래 선 찾기: 오름차순 [지지선(0), 평행선, 추가선 n차 … 1차]
     tier = 0
     if c < sup:
         status = STATUS_SELL
-    elif c <= upper:
-        status = STATUS_IN if lo >= sup else STATUS_TOUCH
+    elif c < upper:                                        # 지지선 ~ 평행선
+        status = STATUS_IN if crossed_up(0.0) else STATUS_INSIDE
     elif not extras or c >= extras[0]:
         status = STATUS_ABOVE
+        if extras and crossed_up(extra_offsets[0]):        # 1차 선을 넘기 시작
+            status, tier = tier_label("buy", 1), 1
     else:
         # c 가 들어 있는 구간: lower(j) <= c < extras[j-1]
         j = next(j for j in range(1, len(extras) + 1) if c >= (extras[j] if j < len(extras) else upper))
-        if broke_without_rebound(extra_offsets[j - 1]):
+        lower_off = extra_offsets[j] if j < len(extras) else offsets[0]
+        if crossed_up(lower_off):                          # 바로 아래 선을 넘기 시작 → 매수권
+            if j < len(extras):
+                status, tier = tier_label("buy", j + 1), j + 1
+            else:
+                status = STATUS_IN_UPPER
+        elif broke_without_rebound(extra_offsets[j - 1]):  # 위 선을 깨고 반등 없음 → 매도권
             status, tier = tier_label("sell", j), j
         elif j < len(extras):
-            status, tier = (tier_label("buy", j + 1) if lo >= extras[j] else tier_label("touch", j + 1)), j + 1
+            status, tier = tier_label("on", j + 1), j + 1
         else:
-            status = STATUS_ABOVE
+            status = STATUS_ON_UPPER
     recent_high = close[-p.pullback:].max()
     return {
         "status": status,
