@@ -104,7 +104,7 @@ class TrendTest {
         ex.zip(ch.extras).forEach { (e, k) -> assertTrue(abs(e - k) <= 1e-8 * maxOf(1.0, abs(e)), "$what 추가선 $e vs $k") }
         assertEquals(o.getValue("start_date").jsonPrimitive.content, ch.startDate.toString(), what)
         assertEquals(o.getValue("pivot2_date").jsonPrimitive.content, ch.pivot2Date.toString(), what)
-        for ((k, v) in listOf("support" to ch.support, "upper" to ch.upper, "trend_per_year" to ch.trendPerYear,
+        for ((k, v) in listOf("support" to ch.support, "upper" to ch.upper, "trend_per_year" to ch.trendPerYear, "angle" to ch.angle,
                 "from_recent_high" to ch.fromRecentHigh)) {
             val ev = o.getValue(k).jsonPrimitive.double
             assertTrue(abs(v - ev) <= 1e-8 * maxOf(1.0, abs(ev)), "$what $k kotlin=$v python=$ev")

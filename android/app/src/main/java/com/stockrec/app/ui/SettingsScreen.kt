@@ -135,6 +135,15 @@ fun SettingsScreen(
         SectionTitle("추세선 채널")
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(12.dp)) {
+                IntSlider("종목 추세선 최소 기울기", s.minAngle.roundToInt(), 0..60, 5, "°") { v -> onChange { it.copy(minAngle = v.toDouble()) } }
+                Text("적용 차트", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 4.dp))
+                for (m in com.stockrec.core.AngleMode.entries) {
+                    RadioRow(m.label, s.angleMode == m) { onChange { it.copy(angleMode = m) } }
+                }
+                Text("기울기 = 최근 120봉을 정사각형 차트에 띄웠을 때(세로축: 그 기간 최저가~최고가) 지지선의 각도. " +
+                    "증권사 차트에서 보는 각도와 비슷합니다.",
+                    style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(bottom = 8.dp))
                 Text("• 지지선: 과거 최저가와 최근 최저가를 잇는 선 (일봉 최근 1년 / 주봉 최근 3년)\n" +
                     "• 평행선: 과거 최저가 직전 최고가를 지나는 같은 기울기 선\n" +
                     "• 지지선 아래로 내려가도 반등 전에는 선을 그대로 연장, 반등하면 다시 긋기\n" +

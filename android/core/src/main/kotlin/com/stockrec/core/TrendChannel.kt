@@ -42,6 +42,7 @@ data class ChannelParams(
     val minSpan: Int = 26,       // 과거 최저가 ~ 최근 최저가 최소 간격
     val confirm: Int = 3,        // 저점·고점 확정: 이후 n봉 동안 더 낮은(높은) 값 없음
     val cross: Int = 3,          // 매수권: 최근 n봉 안에 바로 아래 선보다 낮은 종가 → 지금은 그 선 위
+    val view: Int = 120,         // 기울기(각도): 최근 n봉을 정사각형 차트에 띄웠을 때의 각도
     val tolRel: Double = 0.03,
     val tolChart: Double = 0.02,
     val barsPerYear: Int = 52,
@@ -70,6 +71,8 @@ data class Channel(
     /** 최근 최저가 날짜 */
     val pivot2Date: LocalDate,
     val trendPerYear: Double,
+    /** 추세선 각도(도): 최근 120봉을 정사각형 차트에 띄웠을 때 (세로축 = 그 기간 최저가~최고가) */
+    val angle: Double,
     val recentHigh: Double,
     val fromRecentHigh: Double,
     /** 차트용: 봉, support(t) = startLow + slope*(t-a), 선 = support + offsets[i] (오름차순, [0]=기본 평행선) */
@@ -196,8 +199,7 @@ object TrendChannel {
         val status = when {
             c < sup -> ChannelStatus.SELL
             c < upper -> if (crossedUp(0.0)) ChannelStatus.IN else ChannelStatus.INSIDE
-            extras.isEmpty() || c >= extras[0] ->
-                if (extras.isNotEmpty() && crossedUp(extraOffsets[0])) { tier = 1; ChannelStatus.TIER_BUY } else ChannelStatus.ABOVE
+            extras.isEmpty() || c >= extras[0] -> ChannelStatus.ABOVE      // 종가가 이미 맨 위 선 위 → 매수권 아님
             else -> {
                 val j = (1..extras.size).first { j -> c >= (if (j < extras.size) extras[j] else upper) }
                 val lowerOff = if (j < extras.size) extraOffsets[j] else offsets[0]
@@ -211,9 +213,11 @@ object TrendChannel {
         }
         var recentHigh = Double.NEGATIVE_INFINITY
         for (t in maxOf(0, n - p.pullback) until n) recentHigh = maxOf(recentHigh, close[t])
+        val v = minOf(p.view, n)
+        val angle = Math.toDegrees(kotlin.math.atan(slope * v / (maxOf(high, n - v, n) - minOf(low, n - v, n))))
         return Channel(
             info, status, tier, c, sup, upper, extras, w[a].date, w[r].date, slope * p.barsPerYear / sup,
-            recentHigh, c / recentHigh - 1, w, a, r, slope, low[a], offsets,
+            angle, recentHigh, c / recentHigh - 1, w, a, r, slope, low[a], offsets,
             firstIdx = minOf(a, anchors.minOf { it.first }),
         )
     }
@@ -247,12 +251,30 @@ enum class Verdict(val label: String, val isBuy: Boolean = false, val isSell: Bo
     STRONG_SELL("강 매도권", isSell = true),
 }
 
+/** 종목 추세선 기울기 조건 */
+enum class AngleMode(val label: String) { WEEKLY("주봉만"), BOTH("일봉·주봉 모두"), OFF("사용 안 함") }
+
+data class AngleFilter(val minAngle: Double = 30.0, val mode: AngleMode = AngleMode.WEEKLY) {
+    /** 지수 차트는 항상 통과 */
+    fun pass(c: Check, ch: Channel?): Boolean = when {
+        ch == null || mode == AngleMode.OFF -> true
+        c == Check.STOCK_WEEKLY -> ch.angle > minAngle
+        c == Check.STOCK_DAILY && mode == AngleMode.BOTH -> ch.angle > minAngle
+        else -> true
+    }
+}
+
 data class BuyZoneResult(
     val info: StockInfo,
     val close: Double,
     val channels: Map<Check, Channel?>,
+    /** null 이면 기울기 조건 없음 (서버 전체 스캔 후보 수집용) */
+    val angleFilter: AngleFilter? = AngleFilter(),
 ) {
-    fun ok(c: Check) = channels[c]?.ok == true
+    /** 매수권 + (종목 차트는) 기울기 조건 통과 */
+    fun ok(c: Check) = channels[c]?.ok == true && (angleFilter?.pass(c, channels[c]) ?: true)
+    /** 매수권 신호는 났지만 기울기가 모자라 제외됨 */
+    fun angleRejected(c: Check) = channels[c]?.ok == true && !ok(c)
     val nOk get() = Check.entries.count(::ok)
     /** 4개 차트 모두 매수권 */
     val buy get() = nOk == 4
@@ -293,7 +315,12 @@ object BuyZone {
         TrendChannel.weeklyChannel(series.info, series.bars),
     )
 
-    fun evaluate(s: StockSeries, index: IndexState?, @Suppress("UNUSED_PARAMETER") width: Double = 0.10): BuyZoneResult = BuyZoneResult(
+    fun evaluate(
+        s: StockSeries,
+        index: IndexState?,
+        @Suppress("UNUSED_PARAMETER") width: Double = 0.10,
+        angleFilter: AngleFilter? = AngleFilter(),
+    ): BuyZoneResult = BuyZoneResult(
         s.info, s.bars.maxBy { it.date }.close,
         mapOf(
             Check.STOCK_DAILY to TrendChannel.daily(s.info, s.bars),
@@ -301,6 +328,7 @@ object BuyZone {
             Check.INDEX_DAILY to index?.daily,
             Check.INDEX_WEEKLY to index?.weekly,
         ),
+        angleFilter,
     )
 
     /** 매수권 → 충족 개수 → 주봉 접점 많은 순 */

@@ -17,7 +17,7 @@ class MarketScanTest {
         assertEquals(40, s.universe)
         assertEquals(40, s.analyzed)
         // 후보 = 종목 일봉·주봉 모두 매수권
-        val expected = stocks.map { BuyZone.evaluate(it, null) }.filter { it.stockOk }.map { it.info.ticker }.toSet()
+        val expected = stocks.map { BuyZone.evaluate(it, null, angleFilter = null) }.filter { it.stockOk }.map { it.info.ticker }.toSet()
         assertEquals(expected, s.candidates.map { it.ticker }.toSet())
         assertEquals(expected.size, s.counts["stock_both"])
 

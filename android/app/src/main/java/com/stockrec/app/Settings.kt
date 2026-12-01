@@ -1,6 +1,8 @@
 package com.stockrec.app
 
 import android.content.Context
+import com.stockrec.core.AngleFilter
+import com.stockrec.core.AngleMode
 
 enum class DataSource(val label: String) { LIVE("실시간 시세"), DEMO("데모 (가상 종목)") }
 
@@ -27,9 +29,14 @@ data class Settings(
     val usOtc: Boolean = true,          // 장외시장 (OTC·핑크시트)
     val usCustom: List<String> = emptyList(),
     val trendWidth: Double = 0.10,      // 추세선 채널 폭: 상단선 = 지지선 × (1 + 폭)
+    /** 종목 추세선 최소 기울기(도)와 적용 차트 */
+    val minAngle: Double = 30.0,
+    val angleMode: AngleMode = AngleMode.WEEKLY,
     /** 내 주식: "KR:005930", "US:AAPL" 형식 */
     val myStocks: List<String> = emptyList(),
 ) {
+    val angleFilter get() = AngleFilter(minAngle, angleMode)
+
     /** 이 값이 바뀌면 시세를 다시 받아야 함 (지역별로 따로 캐시) */
     fun universeKey(r: Region = region) = when (r) {
         Region.KR -> "v5|KR|$source|$scope|$kospiCount|$kosdaqCount|${customTickers.sorted().joinToString(",")}"
@@ -54,6 +61,8 @@ class SettingsStore(context: Context) {
             usOtc = p.getBoolean("usOtc", d.usOtc),
             usCustom = list("usCustom"),
             myStocks = list("myStocks"),
+            minAngle = p.getFloat("minAngle", d.minAngle.toFloat()).toDouble(),
+            angleMode = runCatching { AngleMode.valueOf(p.getString("angleMode", d.angleMode.name)!!) }.getOrDefault(d.angleMode),
             trendWidth = Math.round(p.getFloat("trendWidth", d.trendWidth.toFloat()) * 100) / 100.0,
         )
     }
@@ -71,6 +80,8 @@ class SettingsStore(context: Context) {
             .putString("usCustom", s.usCustom.joinToString(","))
             .putFloat("trendWidth", s.trendWidth.toFloat())
             .putString("myStocks", s.myStocks.joinToString(","))
+            .putFloat("minAngle", s.minAngle.toFloat())
+            .putString("angleMode", s.angleMode.name)
             .apply()
     }
 }

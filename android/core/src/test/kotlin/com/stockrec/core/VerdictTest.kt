@@ -6,7 +6,7 @@ import kotlin.test.assertEquals
 
 class VerdictTest {
     private fun ch(s: ChannelStatus?) = s?.let {
-        Channel(StockInfo("X"), it, 0, 1.0, 1.0, 1.1, emptyList(), LocalDate.MIN, LocalDate.MIN, 0.2, 1.0, 0.0,
+        Channel(StockInfo("X"), it, 0, 1.0, 1.0, 1.1, emptyList(), LocalDate.MIN, LocalDate.MIN, 0.2, 45.0, 1.0, 0.0,
             listOf(Bar(LocalDate.MIN, 1.0, 1.0, 1.0, 1.0, 0.0)), 0, 0, 0.0, 1.0, listOf(0.1), 0)
     }
 
@@ -29,5 +29,19 @@ class VerdictTest {
         val TB = ChannelStatus.TIER_BUY; val TS = ChannelStatus.TIER_SELL
         assertEquals(Verdict.WEAK_BUY, verdict(TB, IN, null, null))
         assertEquals(Verdict.STRONG_SELL, verdict(TS, SELL, SELL, TS))
+    }
+
+    @Test
+    fun angleFilter() {
+        fun ch(angle: Double) = Channel(StockInfo("X"), ChannelStatus.IN, 0, 1.0, 1.0, 1.1, emptyList(), LocalDate.MIN, LocalDate.MIN,
+            0.2, angle, 1.0, 0.0, listOf(Bar(LocalDate.MIN, 1.0, 1.0, 1.0, 1.0, 0.0)), 0, 0, 0.0, 1.0, listOf(0.1), 0)
+        fun r(d: Double, w: Double, f: AngleFilter?) = BuyZoneResult(StockInfo("X"), 1.0,
+            mapOf(Check.STOCK_DAILY to ch(d), Check.STOCK_WEEKLY to ch(w), Check.INDEX_DAILY to null, Check.INDEX_WEEKLY to null), f)
+        assertEquals(Verdict.HOLD, r(5.0, 25.0, AngleFilter()).verdict)                       // 주봉 25도 → 제외
+        assertEquals(Verdict.WEAK_BUY, r(5.0, 35.0, AngleFilter()).verdict)                   // 주봉 35도 → 통과
+        assertEquals(Verdict.HOLD, r(5.0, 35.0, AngleFilter(mode = AngleMode.BOTH)).verdict) // 일봉 5도 → 제외
+        assertEquals(Verdict.WEAK_BUY, r(5.0, 25.0, AngleFilter(20.0)).verdict)
+        assertEquals(Verdict.WEAK_BUY, r(5.0, 25.0, null).verdict)                            // 서버 스캔: 조건 없음
+        assertEquals(true, r(5.0, 25.0, AngleFilter()).angleRejected(Check.STOCK_WEEKLY))
     }
 }

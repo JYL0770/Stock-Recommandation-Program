@@ -11,7 +11,8 @@
      - 규칙2: 종가와 저가가 모두 맨 위 선 위로 올라간 뒤 꺾여 내려오면(고점 확정) 같은 기울기 선을 그 고점에 하나 더 긋기
        → 추가된 선은 위에서부터 1차, 2차, … 매수·매도 기준선
   4) 판정 (마지막 봉 기준)
-     - 매수권: 바로 아래 추세선을 '넘기 시작' (최근 3주 / 5일 안에 그 선 아래 종가 → 지금은 위)
+     - 매수권: 바로 아래 추세선을 '넘기 시작' (최근 3주 / 5일 안에 그 선 아래 종가 → 지금은 위).
+               종가가 이미 맨 위 선 위면 제외. 종목은 추세선 각도(최근 120봉 정사각형 차트 기준)가 30도 초과일 때만
                지지선 → 매수권, 평행선 → 평행선 매수권, i차 선 → i차 매수권
      - 매도권: 종가가 지지선 아래 / i차 매도권: i차 선을 종가로 깨고 아직 반등 없음
      - 그 외: 채널 안 · 평행선 위 · i차 선 위 · 채널 위
@@ -55,6 +56,7 @@ class ChannelParams:
     min_span: int = 26        # 과거 최저가 ~ 최근 최저가 최소 간격
     confirm: int = 3          # 저점·고점 확정: 이후 n봉 동안 더 낮은(높은) 값이 없으면 확정
     cross: int = 3            # 매수권: 최근 n봉 안에 바로 아래 선보다 낮은 종가가 있었고 지금은 그 선 위
+    view: int = 120           # 기울기(각도) 계산: 최근 n봉을 정사각형 차트에 띄웠을 때의 각도
     tol_rel: float = 0.03     # 지지선이 가격을 '뚫는지' 판단 허용폭: 선 값의 3%
     tol_chart: float = 0.02   #   또는 차트 높이의 2% 중 큰 값
     bars_per_year: int = 52
@@ -194,9 +196,7 @@ def fit_channel(bars: pd.DataFrame, p: ChannelParams = WEEKLY) -> dict | None:
     elif c < upper:                                        # 지지선 ~ 평행선
         status = STATUS_IN if crossed_up(0.0) else STATUS_INSIDE
     elif not extras or c >= extras[0]:
-        status = STATUS_ABOVE
-        if extras and crossed_up(extra_offsets[0]):        # 1차 선을 넘기 시작
-            status, tier = tier_label("buy", 1), 1
+        status = STATUS_ABOVE                              # 종가가 이미 맨 위 선 위 → 매수권 아님
     else:
         # c 가 들어 있는 구간: lower(j) <= c < extras[j-1]
         j = next(j for j in range(1, len(extras) + 1) if c >= (extras[j] if j < len(extras) else upper))
@@ -213,9 +213,12 @@ def fit_channel(bars: pd.DataFrame, p: ChannelParams = WEEKLY) -> dict | None:
         else:
             status = STATUS_ON_UPPER
     recent_high = close[-p.pullback:].max()
+    v = min(p.view, n)
+    angle = float(np.degrees(np.arctan(slope * v / (high[-v:].max() - low[-v:].min()))))
     return {
         "status": status,
         "tier": tier,
+        "angle": angle,                                 # 최근 120봉 정사각형 차트에서의 추세선 각도(도)
         "close": c,
         "support": sup,                                 # 지지선
         "upper": upper,                                 # 기본 평행선
@@ -270,13 +273,27 @@ def passes(ch: dict | None) -> bool:
     return ch is not None and is_buy_status(ch["status"])
 
 
+MIN_ANGLE = 30.0           # 종목 추세선 최소 각도(도)
+ANGLE_ON = "weekly"        # 각도 조건을 볼 차트: "weekly" | "both" | "off"
+
+
+def angle_ok(ch: dict | None, key: str, min_angle: float = MIN_ANGLE, angle_on: str = ANGLE_ON) -> bool:
+    """종목 차트의 추세선 기울기 조건 (지수 차트는 항상 통과)"""
+    if key.startswith("index") or angle_on == "off" or ch is None:
+        return True
+    if key == "stock_daily" and angle_on != "both":
+        return True
+    return ch["angle"] > min_angle
+
+
 def evaluate(stock_daily: pd.DataFrame, index_channels: tuple[dict | None, dict | None],
-             width: float | None = None) -> dict:
-    """종목 일봉 + (지수 일봉 채널, 지수 주봉 채널) → 4개 차트 판정"""
+             width: float | None = None, min_angle: float = MIN_ANGLE, angle_on: str = ANGLE_ON) -> dict:
+    """종목 일봉 + (지수 일봉 채널, 지수 주봉 채널) → 4개 차트 판정.
+    매수권은 종목 추세선 기울기가 min_angle 도를 넘어야 인정 (기본: 주봉 30도)"""
     sd, sw = channels_of(stock_daily, width)
     chs = {"stock_daily": sd, "stock_weekly": sw,
            "index_daily": index_channels[0], "index_weekly": index_channels[1]}
-    ok = {k: passes(v) for k, v in chs.items()}
+    ok = {k: passes(v) and angle_ok(v, k, min_angle, angle_on) for k, v in chs.items()}
     sell = {k: v is not None and is_sell_status(v["status"]) for k, v in chs.items()}
     stock_ok = ok["stock_daily"] and ok["stock_weekly"]
     stock_sell = sell["stock_daily"] and sell["stock_weekly"]

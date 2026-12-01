@@ -181,7 +181,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         val series = StockSeries(info, s.bars)
                         val fs = Indicators.compute(series)
                         myFeatures = myFeatures + (info.ticker to fs)
-                        BuyZone.evaluate(series, idx[t.region]?.get(BuyZone.indexFor(info.market)), width)
+                        BuyZone.evaluate(series, idx[t.region]?.get(BuyZone.indexFor(info.market)), width, _state.value.settings.angleFilter)
                     }
                 }
                 _state.update { st ->
@@ -244,13 +244,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun recomputeBuyZone() {
         buyZoneJob?.cancel()
         val width = _state.value.settings.trendWidth
+        val filter = _state.value.settings.angleFilter
         val stocks = features.values.map { StockSeries(it.info, it.bars) }
         val idxSeries = indexData
         _state.update { it.copy(buyZoneComputing = true) }
         buyZoneJob = viewModelScope.launch {
             val (idx, results) = withContext(Dispatchers.Default) {
                 val idx = idxSeries.associate { it.info.ticker to BuyZone.index(it.info.ticker, it, width) }
-                idx to BuyZone.sort(stocks.map { BuyZone.evaluate(it, idx[BuyZone.indexFor(it.info.market)], width) })
+                idx to BuyZone.sort(stocks.map { BuyZone.evaluate(it, idx[BuyZone.indexFor(it.info.market)], width, filter) })
             }
             _state.update { it.copy(buyZone = results, indexes = idx, buyZoneComputing = false) }
         }
@@ -266,7 +267,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _state.update { it.copy(settings = new) }
         when {
             new.region != old.region || new.source != old.source || new.scope != old.scope -> reload(force = false)
-            new.trendWidth != old.trendWidth -> { recomputeBuyZone(); evaluateMyStocks() }
+            new.trendWidth != old.trendWidth || new.angleFilter != old.angleFilter -> { recomputeBuyZone(); evaluateMyStocks() }
         }
     }
 

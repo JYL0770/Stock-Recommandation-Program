@@ -83,7 +83,7 @@ def main():
 
     def ch_json(ch):
         return None if ch is None else {
-            "status": ch["status"], "tier": ch["tier"], "support": ch["support"], "upper": ch["upper"],
+            "status": ch["status"], "tier": ch["tier"], "angle": ch["angle"], "support": ch["support"], "upper": ch["upper"],
             "extras": ch["extras"],
             "start_date": str(ch["start_date"].date()), "pivot2_date": str(ch["pivot2_date"].date()),
             "trend_per_year": ch["trend_per_year"], "from_recent_high": ch["from_recent_high"],

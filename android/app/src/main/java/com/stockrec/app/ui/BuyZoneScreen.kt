@@ -100,7 +100,12 @@ fun BuyZoneScreen(
             }
             Text(
                 "가격이 바로 아래 추세선(지지선·평행선·1차~n차 선)을 넘기 시작하면(최근 3주/5일 안에 선 아래 종가 → 지금은 선 위) 그 차트는 매수권입니다. " +
-                    "종목·지수의 일봉·주봉 4개 차트가 모두 매수권이면 강 매수권, 종목 일봉·주봉만 매수권이면 약 매수권입니다.",
+                    "종목·지수의 일봉·주봉 4개 차트가 모두 매수권이면 강 매수권, 종목 일봉·주봉만 매수권이면 약 매수권입니다. " +
+                    when (state.settings.angleMode) {
+                        com.stockrec.core.AngleMode.OFF -> "(기울기 조건 없음)"
+                        com.stockrec.core.AngleMode.WEEKLY -> "종목 주봉 추세선 기울기가 ${state.settings.minAngle.toInt()}°를 넘는 종목만 표시합니다."
+                        com.stockrec.core.AngleMode.BOTH -> "종목 일봉·주봉 추세선 기울기가 모두 ${state.settings.minAngle.toInt()}°를 넘는 종목만 표시합니다."
+                    } + " 종가가 이미 맨 위 선을 넘은 종목은 제외합니다.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -258,12 +263,14 @@ fun CheckBadges(r: BuyZoneResult) {
                 for (c in row) {
                     val ok = r.ok(c)
                     val sell = r.sell(c)
+                    val rejected = r.angleRejected(c)
                     Box(
                         Modifier.weight(1f).clip(RoundedCornerShape(6.dp))
                             .background(when { ok -> OkGreen.copy(alpha = 0.12f); sell -> SellBlue.copy(alpha = 0.12f); else -> MaterialTheme.colorScheme.surfaceVariant })
                             .padding(horizontal = 8.dp, vertical = 4.dp),
                     ) {
-                        Text("${if (ok) "✓" else if (sell) "▼" else "✗"} ${c.label} · ${statusText(r.channels[c])}",
+                        Text("${if (ok) "✓" else if (sell) "▼" else "✗"} ${c.label} · " +
+                            if (rejected) "기울기 부족 ${fmtNum(r.channels[c]!!.angle, 0)}°" else statusText(r.channels[c]),
                             style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
                             color = when { ok -> OkGreen; sell -> SellBlue; else -> MaterialTheme.colorScheme.onSurfaceVariant })
                     }
@@ -300,7 +307,7 @@ private fun ResultCard(r: BuyZoneResult, onClick: () -> Unit) {
                 LabeledValue("주봉 지지~상단", w?.let { "${fmtPrice(it.support)}~${fmtPrice(it.upper)}" } ?: "-")
             }
             if (w != null) {
-                Text("주봉 추가선 ${w.extras.size}개 · 26주 고점 대비 ${fmtPct(w.fromRecentHigh)}",
+                Text("주봉 기울기 ${fmtNum(w.angle, 1)}° · 일봉 기울기 ${d?.let { fmtNum(it.angle, 1) } ?: "-"}° · 26주 고점 대비 ${fmtPct(w.fromRecentHigh)}",
                     style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 4.dp))
             }
@@ -341,7 +348,7 @@ fun ChannelChart(c: Channel, title: String, modifier: Modifier = Modifier) {
     val bars = c.bars.subList(from, c.bars.size)
     val n = bars.size
     Column(modifier) {
-        Text("$title · ${c.label}", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium,
+        Text("$title · ${c.label} · 기울기 ${fmtNum(c.angle, 1)}°", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium,
             color = when { c.ok -> ChannelRed; c.sell -> SellBlue; else -> MaterialTheme.colorScheme.onSurface })
         Legend(buildList {
             add("종가" to MaterialTheme.colorScheme.onSurface)

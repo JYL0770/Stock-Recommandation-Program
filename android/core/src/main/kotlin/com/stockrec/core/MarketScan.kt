@@ -103,7 +103,7 @@ object MarketScan {
                         s.info.market == "US" -> StockSeries(s.info.copy(market = info.market), s.bars)
                         else -> s
                     }
-                    if (merged.bars.size < 60) null else BuyZone.evaluate(merged, idx[BuyZone.indexFor(merged.info.market)])
+                    if (merged.bars.size < 60) null else BuyZone.evaluate(merged, idx[BuyZone.indexFor(merged.info.market)], angleFilter = null)
                 }.getOrNull()
                 val n = done.incrementAndGet()
                 if (n % 500 == 0) log("$region 진행 $n/${universe.size}")

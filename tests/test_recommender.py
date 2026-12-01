@@ -186,8 +186,8 @@ def test_verdict_levels():
                                        VERDICT_WEAK_SELL, evaluate)
     import recommender.trendline as tl
 
-    def ch(status):
-        return {"status": status}
+    def ch(status, angle=45.0):
+        return {"status": status, "angle": angle}
     orig = tl.channels_of
     try:
         for stock, idx, expected in [
@@ -200,5 +200,21 @@ def test_verdict_levels():
             tl.channels_of = lambda d, w=0.10, s=stock: tuple(ch(x) if x else None for x in s)
             ev = evaluate(None, tuple(ch(x) if x else None for x in idx))
             assert ev["verdict"] == expected, (stock, idx, ev["verdict"])
+    finally:
+        tl.channels_of = orig
+
+
+def test_angle_filter_on_weekly():
+    """종목 주봉 추세선이 30도 이하면 매수권으로 인정하지 않음 (기본: 주봉만 검사)"""
+    import recommender.trendline as tl
+    orig = tl.channels_of
+    try:
+        tl.channels_of = lambda d, w=None: ({"status": tl.STATUS_IN, "angle": 5.0}, {"status": tl.STATUS_IN, "angle": 25.0})
+        assert tl.evaluate(None, (None, None))["verdict"] == tl.VERDICT_HOLD                 # 주봉 25도 → 제외
+        assert tl.evaluate(None, (None, None), min_angle=20)["verdict"] == tl.VERDICT_WEAK_BUY
+        assert tl.evaluate(None, (None, None), angle_on="off")["verdict"] == tl.VERDICT_WEAK_BUY
+        tl.channels_of = lambda d, w=None: ({"status": tl.STATUS_IN, "angle": 5.0}, {"status": tl.STATUS_IN, "angle": 35.0})
+        assert tl.evaluate(None, (None, None))["verdict"] == tl.VERDICT_WEAK_BUY             # 주봉 35도 → 통과
+        assert tl.evaluate(None, (None, None), angle_on="both")["verdict"] == tl.VERDICT_HOLD  # 일봉 5도 → 제외
     finally:
         tl.channels_of = orig

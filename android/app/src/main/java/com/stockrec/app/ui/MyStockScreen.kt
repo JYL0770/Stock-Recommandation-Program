@@ -98,7 +98,12 @@ fun verdictReason(r: BuyZoneResult): String {
         Verdict.WEAK_BUY -> "종목 일봉·주봉이 바로 아래 추세선을 넘기 시작했지만 지수가 조건 미충족 (${others(idx.filterNot { r.ok(it) })})."
         Verdict.STRONG_SELL -> "종목·지수의 일봉·주봉 4개 차트 모두 종가와 저가가 지지선 아래로 내려갔습니다."
         Verdict.WEAK_SELL -> "종목 일봉·주봉 모두 종가와 저가가 지지선 아래로 내려갔습니다 (지수: ${others(idx)})."
-        Verdict.HOLD -> "종목 일봉·주봉 상태가 엇갈립니다 · " + others(listOf(Check.STOCK_DAILY, Check.STOCK_WEEKLY))
+        Verdict.HOLD -> {
+            val rej = listOf(Check.STOCK_DAILY, Check.STOCK_WEEKLY).filter { r.angleRejected(it) }
+            if (rej.isNotEmpty()) "매수권 신호가 있지만 추세선 기울기가 기준 이하입니다 (" +
+                rej.joinToString(", ") { "${it.label} ${fmtNum(r.channels[it]!!.angle, 1)}°" } + ")."
+            else "종목 일봉·주봉 상태가 엇갈립니다 · " + others(listOf(Check.STOCK_DAILY, Check.STOCK_WEEKLY))
+        }
     }
 }
 
@@ -285,6 +290,7 @@ private fun ChannelSummary(title: String, c: Channel?, market: String, modifier:
         if (c != null) {
             val lastLow = c.bars.last().low
             Text("종가 ${fmtPriceOf(c.close, market)} / 저가 ${fmtPriceOf(lastLow, market)}", style = MaterialTheme.typography.labelSmall)
+            Text("기울기 ${fmtNum(c.angle, 1)}°", style = MaterialTheme.typography.labelSmall)
             Text("채널 ${fmtPriceOf(c.support, market)} ~ ${fmtPriceOf(c.upper, market)}", style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (c.tier > 0) {
