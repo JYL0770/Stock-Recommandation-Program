@@ -1,0 +1,657 @@
+{
+ "index": {
+  "KOSPI": {
+   "last_close": 1450.813344536859,
+   "n": 780,
+   "daily": {
+    "status": "매도권",
+    "tier": 0,
+    "angle": 38.020494397420954,
+    "support": 1494.8852733308254,
+    "upper": 1691.7899523526198,
+    "extras": [],
+    "start_date": "2026-07-30",
+    "pivot2_date": "2026-11-17",
+    "trend_per_year": 0.4409457092721888,
+    "from_recent_high": -0.11307687890237839
+   },
+   "weekly": null
+  },
+  "KOSDAQ": {
+   "last_close": 3342.0314845193184,
+   "n": 780,
+   "daily": null,
+   "weekly": null
+  }
+ },
+ "stocks": {
+  "900000": {
+   "weekly": null,
+   "daily": null,
+   "n_ok": 0,
+   "buy": false,
+   "verdict": "관망"
+  },
+  "900010": {
+   "weekly": {
+    "status": "채널 안",
+    "tier": 0,
+    "angle": 6.61836371853319,
+    "support": 147888.46153846153,
+    "upper": 214166.15384615384,
+    "extras": [
+     403569.23076923075,
+     281910.0
+    ],
+    "start_date": "2024-05-31",
+    "pivot2_date": "2024-11-29",
+    "trend_per_year": 0.09439546435723388,
+    "from_recent_high": -0.483983286908078
+   },
+   "daily": null,
+   "n_ok": 0,
+   "buy": false,
+   "verdict": "관망"
+  },
+  "900020": {
+   "weekly": {
+    "status": "채널 안",
+    "tier": 0,
+    "angle": 6.599499652980122,
+    "support": 58837.441860465115,
+    "upper": 94184.88372093023,
+    "extras": [],
+    "start_date": "2025-02-28",
+    "pivot2_date": "2026-10-23",
+    "trend_per_year": 0.08652930225572232,
+    "from_recent_high": -0.3249051833122629
+   },
+   "daily": null,
+   "n_ok": 0,
+   "buy": false,
+   "verdict": "관망"
+  },
+  "900030": {
+   "weekly": {
+    "status": "채널 안",
+    "tier": 0,
+    "angle": 42.58645025576435,
+    "support": 4511.132075471698,
+    "upper": 5628.679245283019,
+    "extras": [
+     6069.811320754717
+    ],
+    "start_date": "2025-04-11",
+    "pivot2_date": "2026-04-17",
+    "trend_per_year": 0.3566857668660337,
+    "from_recent_high": -0.1923076923076923
+   },
+   "daily": {
+    "status": "매도권",
+    "tier": 0,
+    "angle": 28.95533433912167,
+    "support": 4876.01226993865,
+    "upper": 5700.552147239264,
+    "extras": [
+     6208.5276073619625
+    ],
+    "start_date": "2026-02-03",
+    "pivot2_date": "2026-09-18",
+    "trend_per_year": 0.3836485109274148,
+    "from_recent_high": -0.2075471698113207
+   },
+   "n_ok": 0,
+   "buy": false,
+   "verdict": "관망"
+  },
+  "900040": {
+   "weekly": {
+    "status": "채널 안",
+    "tier": 0,
+    "angle": 32.48009827482737,
+    "support": 340277.21153846156,
+    "upper": 387519.32692307694,
+    "extras": [
+     490682.01923076925
+    ],
+    "start_date": "2024-09-20",
+    "pivot2_date": "2026-09-18",
+    "trend_per_year": 0.38311410690887493,
+    "from_recent_high": -0.24768649077729732
+   },
+   "daily": {
+    "status": "채널 안",
+    "tier": 0,
+    "angle": 13.567102117813077,
+    "support": 336132.5581395349,
+    "upper": 455223.48837209307,
+    "extras": [
+     535637.2093023256
+    ],
+    "start_date": "2026-05-18",
+    "pivot2_date": "2026-09-15",
+    "trend_per_year": 0.31940887108491245,
+    "from_recent_high": -0.28980477223427337
+   },
+   "n_ok": 0,
+   "buy": false,
+   "verdict": "관망"
+  },
+  "900050": {
+   "weekly": {
+    "status": "매도권",
+    "tier": 0,
+    "angle": 41.76135491920961,
+    "support": 102607.14285714286,
+    "upper": 137677.14285714284,
+    "extras": [],
+    "start_date": "2026-02-27",
+    "pivot2_date": "2026-10-30",
+    "trend_per_year": 0.2034389140271493,
+    "from_recent_high": -0.1681639986932375
+   },
+   "daily": {
+    "status": "매도권",
+    "tier": 0,
+    "angle": 20.090819288945845,
+    "support": 102607.14285714286,
+    "upper": 121720.0,
+    "extras": [],
+    "start_date": "2026-02-24",
+    "pivot2_date": "2026-10-27",
+    "trend_per_year": 0.19717925513400628,
+    "from_recent_high": -0.1681639986932375
+   },
+   "n_ok": 0,
+   "buy": false,
+   "verdict": "약 매도권"
+  },
+  "900060": {
+   "weekly": null,
+   "daily": {
+    "status": "채널 안",
+    "tier": 0,
+    "angle": 20.547341838609544,
+    "support": 117400.41916167665,
+    "upper": 134065.08982035928,
+    "extras": [
+     142550.47904191617
+    ],
+    "start_date": "2026-02-03",
+    "pivot2_date": "2026-09-24",
+    "trend_per_year": 0.44318155736011716,
+    "from_recent_high": -0.26235469448584203
+   },
+   "n_ok": 0,
+   "buy": false,
+   "verdict": "관망"
+  },
+  "900070": {
+   "weekly": null,
+   "daily": {
+    "status": "채널 안",
+    "tier": 0,
+    "angle": 35.104251572218615,
+    "support": 641437.5609756098,
+    "upper": 731583.0487804879,
+    "extras": [],
+    "start_date": "2026-07-30",
+    "pivot2_date": "2026-11-23",
+    "trend_per_year": 1.0167124606543076,
+    "from_recent_high": -0.1173228639015147
+   },
+   "n_ok": 0,
+   "buy": false,
+   "verdict": "관망"
+  },
+  "900080": {
+   "weekly": null,
+   "daily": null,
+   "n_ok": 0,
+   "buy": false,
+   "verdict": "관망"
+  },
+  "900090": {
+   "weekly": null,
+   "daily": {
+    "status": "채널 안",
+    "tier": 0,
+    "angle": 52.95661504943615,
+    "support": 277886.2857142857,
+    "upper": 303779.14285714284,
+    "extras": [],
+    "start_date": "2026-04-23",
+    "pivot2_date": "2026-11-05",
+    "trend_per_year": 0.5555078027805824,
+    "from_recent_high": -0.05033700476738456
+   },
+   "n_ok": 0,
+   "buy": false,
+   "verdict": "관망"
+  },
+  "900100": {
+   "weekly": {
+    "status": "채널 안",
+    "tier": 0,
+    "angle": 0.08557989082038821,
+    "support": 24053.46153846154,
+    "upper": 43786.153846153844,
+    "extras": [],
+    "start_date": "2026-04-03",
+    "pivot2_date": "2026-10-02",
+    "trend_per_year": 0.0008314811557588065,
+    "from_recent_high": -0.24565025066352109
+   },
+   "daily": {
+    "status": "채널 안",
+    "tier": 0,
+    "angle": 0.04962211813565522,
+    "support": 24053.543307086613,
+    "upper": 34425.11811023622,
+    "extras": [],
+    "start_date": "2026-04-03",
+    "pivot2_date": "2026-09-29",
+    "trend_per_year": 0.0008249312557286893,
+    "from_recent_high": -0.2598379629629629
+   },
+   "n_ok": 0,
+   "buy": false,
+   "verdict": "관망"
+  },
+  "900110": {
+   "weekly": null,
+   "daily": null,
+   "n_ok": 0,
+   "buy": false,
+   "verdict": "관망"
+  },
+  "900120": {
+   "weekly": null,
+   "daily": {
+    "status": "채널 안",
+    "tier": 0,
+    "angle": 40.449961931509975,
+    "support": 37052.0,
+    "upper": 46282.5,
+    "extras": [],
+    "start_date": "2026-07-30",
+    "pivot2_date": "2026-11-19",
+    "trend_per_year": 1.2684335528446509,
+    "from_recent_high": -0.1763274336283186
+   },
+   "n_ok": 0,
+   "buy": false,
+   "verdict": "관망"
+  },
+  "900130": {
+   "weekly": null,
+   "daily": null,
+   "n_ok": 0,
+   "buy": false,
+   "verdict": "관망"
+  },
+  "900140": {
+   "weekly": null,
+   "daily": null,
+   "n_ok": 0,
+   "buy": false,
+   "verdict": "관망"
+  },
+  "900150": {
+   "weekly": null,
+   "daily": null,
+   "n_ok": 0,
+   "buy": false,
+   "verdict": "관망"
+  },
+  "900160": {
+   "weekly": null,
+   "daily": {
+    "status": "매도권",
+    "tier": 0,
+    "angle": 39.69298227572449,
+    "support": 148751.07843137253,
+    "upper": 166753.431372549,
+    "extras": [
+     183062.6470588235
+    ],
+    "start_date": "2026-04-10",
+    "pivot2_date": "2026-09-01",
+    "trend_per_year": 0.6807978324098491,
+    "from_recent_high": -0.2108950356323227
+   },
+   "n_ok": 0,
+   "buy": false,
+   "verdict": "관망"
+  },
+  "900170": {
+   "weekly": {
+    "status": "매도권",
+    "tier": 0,
+    "angle": 27.33211064286506,
+    "support": 85294.71830985916,
+    "upper": 94260.21126760564,
+    "extras": [
+     122513.59154929579,
+     103489.57746478874
+    ],
+    "start_date": "2024-01-12",
+    "pivot2_date": "2026-10-02",
+    "trend_per_year": 0.14799060424295213,
+    "from_recent_high": -0.2961464177319967
+   },
+   "daily": null,
+   "n_ok": 0,
+   "buy": false,
+   "verdict": "관망"
+  },
+  "900180": {
+   "weekly": null,
+   "daily": {
+    "status": "매도권",
+    "tier": 0,
+    "angle": 42.68189230470619,
+    "support": 263754.9295774648,
+    "upper": 314680.985915493,
+    "extras": [],
+    "start_date": "2026-07-29",
+    "pivot2_date": "2026-11-05",
+    "trend_per_year": 1.576194290474512,
+    "from_recent_high": -0.348855221984695
+   },
+   "n_ok": 0,
+   "buy": false,
+   "verdict": "관망"
+  },
+  "900190": {
+   "weekly": null,
+   "daily": {
+    "status": "매도권",
+    "tier": 0,
+    "angle": 33.1675963296146,
+    "support": 32391.333333333332,
+    "upper": 40858.666666666664,
+    "extras": [],
+    "start_date": "2026-07-30",
+    "pivot2_date": "2026-10-22",
+    "trend_per_year": 0.5394035441579024,
+    "from_recent_high": -0.18064182194616973
+   },
+   "n_ok": 0,
+   "buy": false,
+   "verdict": "관망"
+  },
+  "900200": {
+   "weekly": null,
+   "daily": null,
+   "n_ok": 0,
+   "buy": false,
+   "verdict": "관망"
+  },
+  "900210": {
+   "weekly": null,
+   "daily": null,
+   "n_ok": 0,
+   "buy": false,
+   "verdict": "관망"
+  },
+  "900220": {
+   "weekly": null,
+   "daily": null,
+   "n_ok": 0,
+   "buy": false,
+   "verdict": "관망"
+  },
+  "900230": {
+   "weekly": null,
+   "daily": null,
+   "n_ok": 0,
+   "buy": false,
+   "verdict": "관망"
+  },
+  "900240": {
+   "weekly": {
+    "status": "매도권",
+    "tier": 0,
+    "angle": 58.543555991740035,
+    "support": 52890.71428571429,
+    "upper": 62825.00000000001,
+    "extras": [],
+    "start_date": "2026-04-10",
+    "pivot2_date": "2026-10-23",
+    "trend_per_year": 0.45400894026766775,
+    "from_recent_high": -0.10332585949177875
+   },
+   "daily": {
+    "status": "매도권",
+    "tier": 0,
+    "angle": 42.98883883489613,
+    "support": 52483.846153846156,
+    "upper": 56718.46153846154,
+    "extras": [
+     59206.92307692308
+    ],
+    "start_date": "2026-04-06",
+    "pivot2_date": "2026-07-06",
+    "trend_per_year": 0.4173591874422899,
+    "from_recent_high": -0.10848968976407203
+   },
+   "n_ok": 0,
+   "buy": false,
+   "verdict": "약 매도권"
+  }
+ },
+ "real": {
+  "000660": {
+   "name": "SK하이닉스",
+   "daily": {
+    "status": "매도권",
+    "tier": 0,
+    "angle": 8.489450566903727,
+    "support": 1126017.1673819744,
+    "upper": 1277759.6566523607,
+    "extras": [
+     3246120.17167382,
+     2705605.1502145925,
+     2320751.0729613733
+    ],
+    "start_date": "2025-11-21",
+    "pivot2_date": "2026-11-06",
+    "trend_per_year": 0.5522903469252407,
+    "from_recent_high": -0.6193902021240151
+   },
+   "weekly": {
+    "status": "매도권",
+    "tier": 0,
+    "angle": 34.62159508367297,
+    "support": 1362000.0,
+    "upper": 1483911.7647058824,
+    "extras": [
+     3346764.705882353
+    ],
+    "start_date": "2025-08-08",
+    "pivot2_date": "2026-04-03",
+    "trend_per_year": 0.6243413665025481,
+    "from_recent_high": -0.5980463096960926
+   }
+  },
+  "028050": {
+   "name": "삼성E&A",
+   "daily": null,
+   "weekly": {
+    "status": "채널 위",
+    "tier": 0,
+    "angle": 44.84430533020223,
+    "support": 44185.365853658535,
+    "upper": 51365.85365853658,
+    "extras": [],
+    "start_date": "2026-01-02",
+    "pivot2_date": "2026-10-16",
+    "trend_per_year": 0.5267167145065136,
+    "from_recent_high": -0.1556195965417867
+   }
+  },
+  "066570": {
+   "name": "LG전자",
+   "daily": {
+    "status": "매수권",
+    "tier": 0,
+    "angle": 6.32275875931351,
+    "support": 133080.60344827586,
+    "upper": 146671.5517241379,
+    "extras": [
+     462043.5344827586,
+     292729.3103448276
+    ],
+    "start_date": "2025-11-24",
+    "pivot2_date": "2026-11-06",
+    "trend_per_year": 0.37626924310195725,
+    "from_recent_high": -0.5178217821782178
+   },
+   "weekly": {
+    "status": "평행선 매수권",
+    "tier": 0,
+    "angle": 10.23335997571135,
+    "support": 111912.5,
+    "upper": 134337.5,
+    "extras": [
+     452062.5,
+     173837.5
+    ],
+    "start_date": "2025-04-11",
+    "pivot2_date": "2026-01-16",
+    "trend_per_year": 0.2613649056182285,
+    "from_recent_high": -0.5178217821782178
+   }
+  },
+  "012450": {
+   "name": "한화에어로스페이스",
+   "daily": null,
+   "weekly": {
+    "status": "5차 매도권",
+    "tier": 5,
+    "angle": 13.144901127264733,
+    "support": 541617.1923076923,
+    "upper": 562146.5961538461,
+    "extras": [
+     1516949.7692307692,
+     1289204.2307692308,
+     1189755.2884615385,
+     1006954.5384615384,
+     705059.8076923076
+    ],
+    "start_date": "2023-12-15",
+    "pivot2_date": "2024-12-13",
+    "trend_per_year": 0.259550475864766,
+    "from_recent_high": -0.43744680851063833
+   }
+  },
+  "161890": {
+   "name": "한국콜마",
+   "daily": {
+    "status": "평행선 위",
+    "tier": 0,
+    "angle": 13.969244401453171,
+    "support": 97880.0,
+    "upper": 112338.46153846153,
+    "extras": [
+     177069.23076923075,
+     157216.92307692306,
+     142656.92307692306
+    ],
+    "start_date": "2026-03-04",
+    "pivot2_date": "2026-06-09",
+    "trend_per_year": 0.4792681776743894,
+    "from_recent_high": -0.19975262832405694
+   },
+   "weekly": null
+  },
+  "340570": {
+   "name": "티앤엘",
+   "daily": {
+    "status": "2차 매수권",
+    "tier": 2,
+    "angle": 0.12787492810379023,
+    "support": 22303.766233766233,
+    "upper": 24839.285714285714,
+    "extras": [
+     34451.66233766233,
+     27066.930735930735
+    ],
+    "start_date": "2025-11-25",
+    "pivot2_date": "2026-11-06",
+    "trend_per_year": 0.0028368629140730992,
+    "from_recent_high": -0.10746268656716418
+   },
+   "weekly": {
+    "status": "평행선 매수권",
+    "tier": 0,
+    "angle": 7.137837697100801,
+    "support": 22367.337837837837,
+    "upper": 26624.459459459456,
+    "extras": [
+     41944.05405405405
+    ],
+    "start_date": "2024-01-05",
+    "pivot2_date": "2026-11-06",
+    "trend_per_year": 0.05218274958116414,
+    "from_recent_high": -0.09667673716012082
+   }
+  },
+  "015760": {
+   "name": "한국전력",
+   "daily": null,
+   "weekly": {
+    "status": "4차 매도권",
+    "tier": 4,
+    "angle": 1.0339661843005765,
+    "support": 19100.344827586207,
+    "upper": 20925.862068965518,
+    "extras": [
+     65595.86206896552,
+     54494.48275862068,
+     42965.86206896552,
+     32291.724137931033,
+     24376.896551724138
+    ],
+    "start_date": "2024-01-19",
+    "pivot2_date": "2024-08-09",
+    "trend_per_year": 0.020653174703471684,
+    "from_recent_high": -0.31633986928104574
+   }
+  },
+  "KOSPI": {
+   "name": "KOSPI",
+   "daily": {
+    "status": "매도권",
+    "tier": 0,
+    "angle": 6.655659549357229,
+    "support": 4981.2754545454545,
+    "upper": 5444.670909090909,
+    "extras": [
+     9498.25,
+     8662.74
+    ],
+    "start_date": "2025-11-25",
+    "pivot2_date": "2026-11-06",
+    "trend_per_year": 0.2360687834057834,
+    "from_recent_high": -0.46067770762133065
+   },
+   "weekly": {
+    "status": "매도권",
+    "tier": 0,
+    "angle": 36.50529157843685,
+    "support": 6007.282500000001,
+    "upper": 6709.826470588237,
+    "extras": [
+     10392.871617647059,
+     8055.409264705883
+    ],
+    "start_date": "2025-04-11",
+    "pivot2_date": "2026-07-31",
+    "trend_per_year": 0.3790952652786308,
+    "from_recent_high": -0.45697614560526356
+   }
+  }
+ }
+}
