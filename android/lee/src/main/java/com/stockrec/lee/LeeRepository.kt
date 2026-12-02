@@ -78,11 +78,10 @@ class LeeRepository(context: Context) {
             progress(0, 1, "전체 시장 스캔 결과 받는 중...")
             scan = runCatching { downloadScan(r) }.getOrNull()
             if (scan != null) {
+                // 서버 결과(강 매수·매수 후보)는 그대로 쓰고, 직접 추가한 종목만 휴대폰에서 받아 판정
                 val extra = if (r == Region.KR) s.customTickers.filter { it.length == 6 }.map { StockInfo(it, it, "직접추가") }
                     else s.usCustom.map(::cleanUsSymbol).filter { it.isNotEmpty() }.map { StockInfo(it, it, "US") }
-                val cands = scan.candidates.map { StockInfo(it.ticker, it.name, it.market) }
-                (cands + extra).distinctBy { it.ticker } to
-                    "전체 ${"%,d".format(scan.analyzed)}종목 스캔 → 후보 ${cands.size}" + if (extra.isNotEmpty()) " + 직접추가 ${extra.size}" else ""
+                extra to "전체 ${"%,d".format(scan.analyzed)}종목 서버 스캔" + if (extra.isNotEmpty()) " + 직접추가 ${extra.size}" else ""
             } else {
                 val (u, n) = if (r == Region.KR) resolveKr(s) else resolveUs(s)
                 u to "전체 스캔 결과를 받지 못해 기본 범위로 분석: $n"
@@ -111,7 +110,7 @@ class LeeRepository(context: Context) {
             }
         }
         val failed = results.filter { it.second.isFailure }.map { it.first.ticker }
-        if (ok.isEmpty() && universe.isNotEmpty()) {
+        if (ok.isEmpty() && universe.isNotEmpty() && scan == null) {
             readCache(r, key, ignoreTtl = true)?.let { return@withContext it.copy(universeNote = "오프라인: 이전 데이터 사용") }
             throw IllegalStateException("시세를 받지 못했습니다. 인터넷 연결을 확인하세요.\n(${results.firstOrNull()?.second?.exceptionOrNull()?.message})")
         }
@@ -204,7 +203,7 @@ class LeeRepository(context: Context) {
             StockSeries(StockInfo(head[0], head.getOrElse(1) { head[0] }, head.getOrElse(2) { "" }), bars)
         }
         val scan = File(dir, "_scan.json").takeIf { it.exists() }?.let { runCatching { LeeScanSummary.fromJson(it.readText()) }.getOrNull() }
-        if (series.isEmpty()) null else LoadResult(series, emptyList(), fetchedAt, true, note, scan)
+        if (series.isEmpty() && scan == null) null else LoadResult(series, emptyList(), fetchedAt, true, note, scan)
     }.getOrNull()
 
     private fun writeCache(r: Region, key: String, series: List<StockSeries>, at: Long, note: String, scan: LeeScanSummary?) {

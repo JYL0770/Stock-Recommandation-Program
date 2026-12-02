@@ -5,6 +5,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.stockrec.core.StockInfo
 import com.stockrec.core.StockSeries
+import com.stockrec.core.lee.LeeGrade
 import com.stockrec.core.lee.LeeResult
 import com.stockrec.core.lee.LeeScanSummary
 import com.stockrec.core.lee.Rebound
@@ -32,6 +33,18 @@ data class MyStock(
     val key get() = "${region.name}:${info.ticker}"
 }
 
+/** 추천 목록 한 줄: 서버 스캔 후보(result 없음) 또는 휴대폰에서 계산한 결과 */
+data class Pick(
+    val info: StockInfo, val close: Double, val grade: LeeGrade, val score: Double, val nSignals: Int,
+    val drop: Double, val rebound: Double, val troughDate: String, val daysFromTrough: Int? = null,
+    val result: LeeResult? = null,
+) {
+    companion object {
+        fun of(r: LeeResult) = Pick(r.info, r.close, r.grade, r.score, r.nSignals, r.drop, r.rebound,
+            r.bars[r.troughIdx].date.toString(), r.daysFromTrough, r)
+    }
+}
+
 data class UiState(
     val settings: Settings = Settings(),
     val loading: Boolean = false,
@@ -45,8 +58,14 @@ data class UiState(
     val fromCache: Boolean = false,
     val universeNote: String = "",
     val loadedRegion: Region? = null,
-    /** 종목별 판정 (정렬됨) */
+    /** 휴대폰에서 계산한 종목별 판정 (정렬됨) */
     val results: List<LeeResult> = emptyList(),
+    /** 추천 목록 (서버 후보 + 휴대폰 계산 결과, 정렬됨) */
+    val picks: List<Pick> = emptyList(),
+    /** 상세 화면용: 열 때 최신 시세로 다시 판정한 결과 */
+    val details: Map<String, LeeResult> = emptyMap(),
+    val detailLoading: String? = null,
+    val detailError: String? = null,
     val computing: Boolean = false,
     val scan: LeeScanSummary? = null,
     val myStocks: List<MyStock> = emptyList(),
@@ -75,8 +94,33 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         evaluateMyStocks()
     }
 
-    fun resultFor(ticker: String): LeeResult? =
-        _state.value.results.firstOrNull { it.info.ticker == ticker } ?: _state.value.myStocks.firstOrNull { it.info.ticker == ticker }?.result
+    fun resultFor(ticker: String): LeeResult? = _state.value.let { st ->
+        st.details[ticker] ?: st.results.firstOrNull { it.info.ticker == ticker } ?: st.myStocks.firstOrNull { it.info.ticker == ticker }?.result
+    }
+
+    /** 상세 화면: 서버 후보는 열 때 최신 시세를 받아 다시 판정 */
+    fun ensureDetail(ticker: String) {
+        if (resultFor(ticker) != null || _state.value.detailLoading == ticker) return
+        val pick = _state.value.picks.firstOrNull { it.info.ticker == ticker } ?: return
+        val region = _state.value.loadedRegion ?: _state.value.settings.region
+        val params = _state.value.settings.params
+        _state.update { it.copy(detailLoading = ticker, detailError = null) }
+        viewModelScope.launch {
+            val res = withContext(Dispatchers.IO) {
+                runCatching {
+                    val s = repo.fetchOne(region, ticker)
+                    val info = if (region == Region.KR) pick.info else s.info.copy(market = pick.info.market)
+                    Rebound.evaluate(StockSeries(info, s.bars), params) ?: throw IllegalStateException("시세가 너무 짧습니다")
+                }
+            }
+            _state.update { st ->
+                res.fold(
+                    { r -> st.copy(details = st.details + (ticker to r), detailLoading = null) },
+                    { e -> st.copy(detailLoading = null, detailError = e.message ?: e.toString()) },
+                )
+            }
+        }
+    }
 
     // ------------------------------------------------------------ 데이터
     fun reload(force: Boolean) {
@@ -86,7 +130,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         loadJob = viewModelScope.launch {
             _state.update {
                 it.copy(loading = true, error = null, progress = 0f, progressText = "불러오는 중...",
-                    results = if (it.loadedRegion == s.region) it.results else emptyList())
+                    results = if (it.loadedRegion == s.region) it.results else emptyList(),
+                    picks = if (it.loadedRegion == s.region) it.picks else emptyList())
             }
             try {
                 val res = if (s.source == DataSource.DEMO) repo.demo(s.region) else repo.live(s, force) { done, total, msg ->
@@ -96,8 +141,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 loadedKey = s.universeKey()
                 _state.update {
                     it.copy(
-                        loading = false, asOf = res.series.mapNotNull { s -> s.bars.lastOrNull()?.date }.maxOrNull(),
-                        nStocks = res.series.size, failed = res.failed, fetchedAt = res.fetchedAt, fromCache = res.fromCache,
+                        loading = false,
+                        asOf = res.scan?.asOf?.let { d -> runCatching { LocalDate.parse(d) }.getOrNull() }
+                            ?: res.series.mapNotNull { s -> s.bars.lastOrNull()?.date }.maxOrNull(),
+                        nStocks = res.scan?.analyzed ?: res.series.size, failed = res.failed, fetchedAt = res.fetchedAt, fromCache = res.fromCache,
                         universeNote = res.universeNote, loadedRegion = s.region, scan = res.scan,
                     )
                 }
@@ -117,7 +164,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _state.update { it.copy(computing = true) }
         computeJob = viewModelScope.launch {
             val results = withContext(Dispatchers.Default) { Rebound.sort(list.mapNotNull { runCatching { Rebound.evaluate(it, params) }.getOrNull() }) }
-            _state.update { it.copy(results = results, computing = false) }
+            val mine = results.map { it.info.ticker }.toSet()
+            val server = _state.value.scan?.candidates.orEmpty().filter { it.ticker !in mine }.mapNotNull { c ->
+                val g = runCatching { LeeGrade.valueOf(c.grade) }.getOrNull() ?: return@mapNotNull null
+                Pick(StockInfo(c.ticker, c.name, c.market), c.close, g, c.score, c.nSignals, c.drop, c.rebound, c.troughDate)
+            }
+            val picks = (results.map(Pick::of) + server)
+                .sortedWith(compareBy<Pick>({ it.grade.rank }, { -it.score }, { -it.nSignals }, { -it.drop }))
+            _state.update { it.copy(results = results, picks = picks, computing = false, details = emptyMap()) }
         }
     }
 

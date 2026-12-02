@@ -185,11 +185,11 @@ private fun MyStockCard(ms: MyStock, onRemove: () -> Unit, onOpen: () -> Unit) {
                             modifier = Modifier.padding(vertical = 6.dp))
                         if (r.grade.isSell) CheckChips(r.sellSignals, DownColor) else CheckChips(r.signals, UpColor)
                         Spacer(Modifier.height(8.dp))
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            LabeledValue("고점 대비", fmtPct(r.fromPeak))
-                            LabeledValue("바닥 대비", fmtPct(r.rebound))
-                            LabeledValue("20일선", if (r.close >= r.ind.ma20[r.t]) "위" else "아래")
-                            LabeledValue("유사도", "${r.score.toInt()}점")
+                        Row(Modifier.fillMaxWidth()) {
+                            LabeledValue("고점 대비", fmtPct(r.fromPeak), modifier = Modifier.weight(1f))
+                            LabeledValue("바닥 대비", fmtPct(r.rebound), modifier = Modifier.weight(1f))
+                            LabeledValue("20일선", if (r.close >= r.ind.ma20[r.t]) "위" else "아래", modifier = Modifier.weight(0.8f))
+                            LabeledValue("유사도", "${r.score.toInt()}점", modifier = Modifier.weight(0.8f))
                         }
                     }
                 }

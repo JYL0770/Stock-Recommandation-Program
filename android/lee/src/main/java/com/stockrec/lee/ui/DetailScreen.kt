@@ -127,6 +127,20 @@ fun DetailScreen(r: LeeResult, contentPadding: PaddingValues) {
     }
 }
 
+/** 상세: 최신 시세 받는 중 / 실패 */
+@Composable
+fun DetailLoading(error: String?, contentPadding: PaddingValues, onRetry: () -> Unit) {
+    Column(Modifier.fillMaxSize().padding(contentPadding).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        if (error == null) {
+            androidx.compose.material3.CircularProgressIndicator()
+            Text("최신 시세를 받아 다시 판정하는 중...", modifier = Modifier.padding(top = 12.dp))
+        } else {
+            Text("시세를 받지 못했습니다: $error", color = MaterialTheme.colorScheme.error)
+            androidx.compose.material3.OutlinedButton(onClick = onRetry, modifier = Modifier.padding(top = 8.dp)) { Text("다시 시도") }
+        }
+    }
+}
+
 @Composable
 private fun ScoreCard(r: LeeResult) {
     Card(Modifier.fillMaxWidth()) {

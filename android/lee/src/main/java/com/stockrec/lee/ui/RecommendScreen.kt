@@ -33,8 +33,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.stockrec.core.lee.LeeGrade
-import com.stockrec.core.lee.LeeResult
 import com.stockrec.lee.DataSource
+import com.stockrec.lee.Pick
 import com.stockrec.lee.Region
 import com.stockrec.lee.UiState
 import java.text.SimpleDateFormat
@@ -55,7 +55,7 @@ fun RecommendScreen(
     contentPadding: PaddingValues,
 ) {
     var tab by rememberSaveable { mutableStateOf(LeeGrade.STRONG_BUY) }
-    val byGrade = state.results.groupBy { it.grade }
+    val byGrade = state.picks.groupBy { it.grade }
     val list = byGrade[tab].orEmpty()
     val region = state.settings.region
     val p = state.settings
@@ -102,7 +102,9 @@ fun RecommendScreen(
                         when (tab) {
                             LeeGrade.STRONG_BUY -> "오늘은 강 매수(4개 신호 모두 충족) 종목이 없습니다. 매수·관심 탭을 확인해 보세요."
                             LeeGrade.BUY -> "매수(신호 3개) 종목이 없습니다."
-                            else -> "급락 후 반등 초입 조건을 만족하는 종목이 없습니다."
+                            else -> if (state.scan != null) "관심 종목(반등 초입이지만 신호·유사도 부족)은 전체 스캔에서 개수만 집계합니다 " +
+                                "(${state.scan.counts["watch"] ?: 0}개). 설정에서 '직접 선택' 범위로 바꾸면 볼 수 있습니다."
+                                else "급락 후 반등 초입 조건을 만족하는 종목이 없습니다."
                         },
                         Modifier.padding(14.dp), style = MaterialTheme.typography.bodyMedium,
                     )
@@ -110,7 +112,7 @@ fun RecommendScreen(
             }
         }
 
-        items(list, key = { it.info.ticker }) { r -> ResultCard(r) { onOpen(r.info.ticker) } }
+        items(list, key = { it.info.ticker }) { r -> PickCard(r) { onOpen(r.info.ticker) } }
 
         item {
             Text("※ 과거 가격과 보조지표만으로 기계적으로 고른 목록이며 투자 권유가 아닙니다. 급락 종목은 추가 하락 위험이 큽니다.",
@@ -138,7 +140,7 @@ private fun LoadStatus(state: UiState, onRetry: () -> Unit, onUseDemo: () -> Uni
                     }
                 }
                 else -> {
-                    val r = state.results
+                    val r = state.picks
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         LabeledValue("기준일", state.asOf?.toString() ?: "-")
                         LabeledValue("분석 종목", state.scan?.let { "%,d".format(it.analyzed) } ?: "${state.nStocks}")
@@ -157,7 +159,7 @@ private fun LoadStatus(state: UiState, onRetry: () -> Unit, onUseDemo: () -> Uni
                         }.getOrDefault(sc.generatedAt)
                         val c = sc.counts
                         Text("서버 전체 스캔 $at (${sc.asOf} 종가) · 30% 이상 급락 ${c["drop"] ?: 0} · 반등 초입 ${c["setup"] ?: 0} · " +
-                            "강 매수 ${c["strong"] ?: 0} · 매수 ${c["buy"] ?: 0} → 강 매수·매수 후보를 최신 시세로 재확인",
+                            "강 매수 ${c["strong"] ?: 0} · 매수 ${c["buy"] ?: 0} · 종목을 누르면 최신 시세로 다시 판정합니다",
                             style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(top = 2.dp))
                     }
                 }
@@ -167,7 +169,7 @@ private fun LoadStatus(state: UiState, onRetry: () -> Unit, onUseDemo: () -> Uni
 }
 
 @Composable
-private fun ResultCard(r: LeeResult, onClick: () -> Unit) {
+private fun PickCard(r: Pick, onClick: () -> Unit) {
     val m = r.info.market
     Card(Modifier.fillMaxWidth().clickable(onClick = onClick)) {
         Column(Modifier.padding(14.dp)) {
@@ -178,18 +180,20 @@ private fun ResultCard(r: LeeResult, onClick: () -> Unit) {
                 }
                 Column(horizontalAlignment = Alignment.End) {
                     Text(fmtPrice(r.close, m), fontWeight = FontWeight.Bold)
-                    Text(r.grade.label, fontWeight = FontWeight.Bold, color = gradeColor(r.grade), style = MaterialTheme.typography.labelMedium)
+                    Text("${r.grade.label} · ${r.score.toInt()}점", fontWeight = FontWeight.Bold, color = gradeColor(r.grade),
+                        style = MaterialTheme.typography.labelMedium)
                 }
             }
             Spacer(Modifier.height(8.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                LabeledValue("고점 대비 하락", fmtPct(-r.drop), DownColor)
-                LabeledValue("바닥 대비 반등", fmtPct(r.rebound), UpColor)
-                LabeledValue("바닥", "${r.bars[r.troughIdx].date.toString().substring(5)} (${r.daysFromTrough}일 전)")
-                LabeledValue("유사도", "${r.score.toInt()}점", gradeColor(r.grade))
+            Row(Modifier.fillMaxWidth()) {
+                LabeledValue("고점 대비", fmtPct(-r.drop), DownColor, Modifier.weight(1f))
+                LabeledValue("바닥 대비", fmtPct(r.rebound), UpColor, Modifier.weight(1f))
+                LabeledValue("보조지표", "${r.nSignals}/4 상승", modifier = Modifier.weight(1f))
             }
-            Spacer(Modifier.height(8.dp))
-            CheckChips(r.signals, UpColor)
+            Text("바닥 ${r.troughDate}" + (r.daysFromTrough?.let { " (${it}일 전)" } ?: ""),
+                style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 4.dp))
+            r.result?.let { Spacer(Modifier.height(6.dp)); CheckChips(it.signals, UpColor) }
         }
     }
 }

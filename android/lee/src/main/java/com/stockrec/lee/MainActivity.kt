@@ -34,6 +34,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.stockrec.lee.ui.AppTheme
+import com.stockrec.lee.ui.DetailLoading
 import com.stockrec.lee.ui.DetailScreen
 import com.stockrec.lee.ui.HelpScreen
 import com.stockrec.lee.ui.MyStockScreen
@@ -75,13 +76,20 @@ fun App(vm: MainViewModel, startTab: Tab, startOpen: String?) {
     var openTicker by rememberSaveable { mutableStateOf(startOpen) }
 
     // CI 스크린샷용: --es open FIRST → 목록 첫 종목(강 매수 > 매수 > 관심) 상세
-    LaunchedEffect(state.results) {
-        if (openTicker == "FIRST") state.results.firstOrNull()?.let { openTicker = it.info.ticker }
+    LaunchedEffect(state.picks) {
+        if (openTicker == "FIRST") state.picks.firstOrNull()?.let { openTicker = it.info.ticker }
+    }
+    // 서버 후보는 열 때 최신 시세를 받아 판정
+    LaunchedEffect(openTicker, state.picks) {
+        openTicker?.takeIf { it != "FIRST" }?.let { vm.ensureDetail(it) }
     }
 
-    val detail = openTicker?.let { vm.resultFor(it) }
-    BackHandler(enabled = detail != null) { openTicker = null }
-    BackHandler(enabled = detail == null && tab != Tab.RECOMMEND) { tab = Tab.RECOMMEND }
+    val opened = openTicker?.takeIf { it != "FIRST" && (vm.resultFor(it) != null || state.picks.any { p -> p.info.ticker == it }) }
+    val detail = opened?.let { vm.resultFor(it) }
+    val openedPick = opened?.let { t -> state.picks.firstOrNull { it.info.ticker == t } }
+    val inDetail = opened != null
+    BackHandler(enabled = inDetail) { openTicker = null }
+    BackHandler(enabled = !inDetail && tab != Tab.RECOMMEND) { tab = Tab.RECOMMEND }
 
     Scaffold(
         topBar = {
@@ -89,22 +97,22 @@ fun App(vm: MainViewModel, startTab: Tab, startOpen: String?) {
                 title = {
                     Column {
                         Text(
-                            detail?.info?.name ?: when (tab) { Tab.RECOMMEND -> "주식추천_LEE"; Tab.MY -> "내 주식 평가"; else -> tab.label },
+                            detail?.info?.name ?: openedPick?.info?.name ?: when (tab) { Tab.RECOMMEND -> "주식추천_LEE"; Tab.MY -> "내 주식 평가"; else -> tab.label },
                             maxLines = 1, overflow = TextOverflow.Ellipsis,
                         )
-                        if (detail == null && tab == Tab.RECOMMEND) {
+                        if (!inDetail && tab == Tab.RECOMMEND) {
                             Text("${state.settings.region.label} · 급락 후 바닥 반등 초입", style = MaterialTheme.typography.labelSmall)
                         }
                         if (detail != null) Text("${detail.info.ticker} · ${detail.info.market}", style = MaterialTheme.typography.labelSmall)
                     }
                 },
                 navigationIcon = {
-                    if (detail != null) IconButton(onClick = { openTicker = null }) {
+                    if (inDetail) IconButton(onClick = { openTicker = null }) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "뒤로")
                     }
                 },
                 actions = {
-                    if (detail == null && tab == Tab.RECOMMEND) {
+                    if (!inDetail && tab == Tab.RECOMMEND) {
                         IconButton(onClick = { vm.reload(force = true) }, enabled = !state.loading) {
                             Icon(Icons.Filled.Refresh, contentDescription = "새로고침")
                         }
@@ -119,7 +127,7 @@ fun App(vm: MainViewModel, startTab: Tab, startOpen: String?) {
             )
         },
         bottomBar = {
-            if (detail == null) {
+            if (!inDetail) {
                 NavigationBar {
                     for (t in Tab.entries) {
                         NavigationBarItem(selected = tab == t, onClick = { tab = t },
@@ -131,6 +139,10 @@ fun App(vm: MainViewModel, startTab: Tab, startOpen: String?) {
     ) { padding ->
         if (detail != null) {
             DetailScreen(detail, padding)
+            return@Scaffold
+        }
+        if (inDetail) {
+            DetailLoading(state.detailError.takeIf { state.detailLoading == null }, padding) { opened?.let(vm::ensureDetail) }
             return@Scaffold
         }
         when (tab) {
