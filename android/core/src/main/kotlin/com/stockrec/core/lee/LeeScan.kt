@@ -22,6 +22,7 @@ import java.util.concurrent.atomic.AtomicInteger
 data class LeeCandidate(
     val ticker: String, val name: String, val market: String, val close: Double,
     val grade: String, val nSignals: Int, val drop: Double, val rebound: Double, val troughDate: String,
+    val score: Double = 0.0,
 )
 
 data class LeeScanSummary(
@@ -46,7 +47,7 @@ data class LeeScanSummary(
             "candidates" to JsonArray(candidates.map {
                 o("ticker" to JsonPrimitive(it.ticker), "name" to JsonPrimitive(it.name), "market" to JsonPrimitive(it.market),
                     "close" to JsonPrimitive(it.close), "grade" to JsonPrimitive(it.grade), "nSignals" to JsonPrimitive(it.nSignals),
-                    "drop" to num(it.drop), "rebound" to num(it.rebound), "troughDate" to JsonPrimitive(it.troughDate))
+                    "drop" to num(it.drop), "rebound" to num(it.rebound), "troughDate" to JsonPrimitive(it.troughDate), "score" to num(it.score))
             }),
             "symbols" to JsonArray(symbols.map { JsonArray(listOf(JsonPrimitive(it.ticker), JsonPrimitive(it.name), JsonPrimitive(it.market))) }),
         )
@@ -65,7 +66,7 @@ data class LeeScanSummary(
                 (r["candidates"] as? JsonArray)?.mapNotNull { e ->
                     val o = e as? JsonObject ?: return@mapNotNull null
                     LeeCandidate(s(o, "ticker"), s(o, "name"), s(o, "market"), d(o, "close"), s(o, "grade"), i(o, "nSignals"),
-                        d(o, "drop"), d(o, "rebound"), s(o, "troughDate"))
+                        d(o, "drop"), d(o, "rebound"), s(o, "troughDate"), d(o, "score"))
                 } ?: emptyList(),
                 (r["symbols"] as? JsonArray)?.mapNotNull { e ->
                     val a = e as? JsonArray ?: return@mapNotNull null
@@ -106,9 +107,10 @@ object LeeScan {
         val ok = futures.mapNotNull { it.get() }
         pool.shutdown(); pool.awaitTermination(1, TimeUnit.MINUTES)
 
-        val cands = Rebound.sort(ok.filter { it.setupOk }).map {
+        // 앱이 최신 시세로 다시 확인할 후보: 강 매수·매수 (관심은 개수만)
+        val cands = Rebound.sort(ok.filter { it.grade.isBuy }).map {
             LeeCandidate(it.info.ticker, it.info.name, it.info.market, it.close, it.grade.name, it.nSignals, it.drop, it.rebound,
-                it.bars[it.troughIdx].date.toString())
+                it.bars[it.troughIdx].date.toString(), it.score)
         }
         return LeeScanSummary(
             region = region,
@@ -155,6 +157,6 @@ fun main(args: Array<String>) {
     out.writeText(summary.toJson())
     println("완료 ${(System.currentTimeMillis() - t0) / 1000}초: 분석 ${summary.analyzed}/${summary.universe}, 카운트 ${summary.counts}")
     for (c in summary.candidates.filter { it.grade != LeeGrade.WATCH.name }.take(80)) {
-        println("LEE|${c.grade}|${c.ticker}|${c.name}|${c.market}|${c.close}|신호${c.nSignals}|하락${"%.1f".format(c.drop * 100)}|반등${"%.1f".format(c.rebound * 100)}|바닥${c.troughDate}")
+        println("LEE|${c.grade}|${c.ticker}|${c.name}|${c.market}|${c.close}|유사도${c.score.toInt()}|신호${c.nSignals}|하락${"%.1f".format(c.drop * 100)}|반등${"%.1f".format(c.rebound * 100)}|바닥${c.troughDate}")
     }
 }

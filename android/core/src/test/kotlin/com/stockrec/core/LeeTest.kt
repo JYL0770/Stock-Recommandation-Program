@@ -67,15 +67,16 @@ class LeeTest {
         assertEquals(LocalDate.of(2026, 11, 23), r.bars[r.troughIdx].date)
         assertTrue(r.setupOk, r.reason())
         assertTrue(r.ind.macdOsc[r.t] > 0 && r.ind.stochOsc[r.t] > 0)
+        assertTrue(r.score >= 85, "유사도 ${r.score} ${r.scoreParts}")
     }
 
     @Test
     fun jsonRoundTrip() {
         val s = LeeScanSummary("KR", "2026-12-02T08:00:00Z", "2026-12-02", 10, 9, mapOf("setup" to 2),
-            listOf(LeeCandidate("000270", "기아", "KOSPI", 98100.0, "BUY", 3, 0.443, 0.17, "2026-11-23")),
+            listOf(LeeCandidate("000270", "기아", "KOSPI", 98100.0, "BUY", 3, 0.443, 0.17, "2026-11-23", 92.5)),
             listOf(StockInfo("000270", "기아", "KOSPI")))
         val back = LeeScanSummary.fromJson(s.toJson())
-        assertEquals(s.candidates.single().copy(drop = 0.443, rebound = 0.17), back.candidates.single())
+        assertEquals(s.candidates.single(), back.candidates.single())
         assertEquals(s.symbols, back.symbols)
         assertEquals(2, back.counts["setup"])
     }
@@ -95,8 +96,8 @@ class LeeTest {
             val at = s.bars.indexOfLast { !it.date.isAfter(LocalDate.parse(d)) }
             for ((tag, idx) in listOf("screenshot" to at, "latest" to s.bars.lastIndex)) {
                 val r = Rebound.evaluate(s, t0 = idx) ?: continue
-                if (tag == "screenshot" && r.setupOk) hit++
-                println("LEE|SAMPLE|$tag|$t|${s.info.name}|${r.date}|${r.grade.label}|종가 ${r.close}|고점 ${r.peak}(${r.bars[r.peakIdx].date})|" +
+                if (tag == "screenshot" && r.grade.isBuy) hit++
+                println("LEE|SAMPLE|$tag|$t|${s.info.name}|${r.date}|${r.grade.label}|유사도 ${r.score.toInt()}|종가 ${r.close}|고점 ${r.peak}(${r.bars[r.peakIdx].date})|" +
                     "바닥 ${r.trough}(${r.bars[r.troughIdx].date})|" + (r.setup + r.signals).joinToString("|") { "${if (it.ok) "O" else "X"} ${it.label}: ${it.detail}" } +
                     "|stochOsc ${"%.2f".format(r.ind.stochOsc[r.t])}|macdOsc ${"%.1f".format(r.ind.macdOsc[r.t])}|cci ${"%.1f".format(r.ind.cci[r.t])}")
             }
@@ -108,29 +109,11 @@ class LeeTest {
             runCatching { Rebound.evaluate(StockSeries(info, naver.fetchDaily(info.ticker, 400).bars)) }.getOrNull() } }.mapNotNull { it.get() }
         pool.shutdown()
         println("LEE|COUNT|분석 ${rs.size}/${universe.size}|" + rs.groupingBy { it.grade }.eachCount())
-        fun streak(a: DoubleArray, t: Int): Int { var k = 0; while (t - k >= 0 && a[t - k] > 0) k++; return k }
-        println("LEEDUMP|ticker|name|grade|drop|rebound|dTrough|dPeak|c_ma20|c_ma60|c_ma200|arrowAge|stoch|stochStreak|macdPct|macdStreak|cci|cciSig|fromPeak|ret5|ret1")
-        for (r in rs.filter { it.setupOk }) {
-            val t = r.t; val i = r.ind
-            val arrow = (t downTo maxOf(1, t - 30)).firstOrNull { i.buyArrow[it] }?.let { t - it } ?: 99
-            println(listOf("LEEDUMP", r.info.ticker, r.info.name, r.grade.name, "%.3f".format(r.drop), "%.3f".format(r.rebound), r.daysFromTrough, t - r.peakIdx,
-                "%.3f".format(r.close / i.ma20[t]), "%.3f".format(r.close / i.ma60[t]), "%.3f".format(r.close / i.ma200[t]), arrow,
-                "%.2f".format(i.stochOsc[t]), streak(i.stochOsc, t), "%.3f".format(i.macdOsc[t] / r.close * 100), streak(i.macdOsc, t),
-                "%.1f".format(i.cci[t]), "%.1f".format(i.cciSignal[t]), "%.3f".format(r.fromPeak),
-                "%.3f".format(r.close / i.close[t - 5] - 1), "%.3f".format(r.close / i.close[t - 1] - 1)).joinToString("|"))
+        println("LEE|유사도 85+ ${rs.count { it.setupOk && it.score >= 85 }}, 70+ ${rs.count { it.setupOk && it.score >= 70 }}")
+        for (r in Rebound.sort(rs.filter { it.grade.isBuy }).take(40)) {
+            println("LEE|ROW|${r.grade.label}|${r.info.ticker}|${r.info.name}|${r.close}|유사도 ${r.score.toInt()}|신호 ${r.nSignals}|" +
+                "하락 ${"%.1f".format(r.drop * 100)}|반등 ${"%.1f".format(r.rebound * 100)}|바닥 ${r.bars[r.troughIdx].date}")
         }
-        // 스크린샷 종목의 같은 특징 (스크린샷 날짜 기준)
-        for ((tk, d) in samples) {
-            val s = naver.fetchDaily(tk, 400)
-            val r = Rebound.evaluate(s, t0 = s.bars.indexOfLast { !it.date.isAfter(LocalDate.parse(d)) }) ?: continue
-            val t = r.t; val i = r.ind
-            val arrow = (t downTo maxOf(1, t - 30)).firstOrNull { i.buyArrow[it] }?.let { t - it } ?: 99
-            println(listOf("LEESAMPLE", tk, s.info.name, r.grade.name, "%.3f".format(r.drop), "%.3f".format(r.rebound), r.daysFromTrough, t - r.peakIdx,
-                "%.3f".format(r.close / i.ma20[t]), "%.3f".format(r.close / i.ma60[t]), "%.3f".format(r.close / i.ma200[t]), arrow,
-                "%.2f".format(i.stochOsc[t]), streak(i.stochOsc, t), "%.3f".format(i.macdOsc[t] / r.close * 100), streak(i.macdOsc, t),
-                "%.1f".format(i.cci[t]), "%.1f".format(i.cciSignal[t]), "%.3f".format(r.fromPeak),
-                "%.3f".format(r.close / i.close[t - 5] - 1), "%.3f".format(r.close / i.close[t - 1] - 1)).joinToString("|"))
-        }
-        assertTrue(hit >= 4, "스크린샷 종목 중 조건 충족 $hit/6")
+        assertTrue(hit >= 5, "스크린샷 종목 중 매수 이상 $hit/6")
     }
 }

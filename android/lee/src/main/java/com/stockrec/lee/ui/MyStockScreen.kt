@@ -75,7 +75,7 @@ fun MyStockScreen(
         item {
             Text(
                 "보유·관심 종목을 추가하면 급락 후 반등 / 급등 후 꺾임 기준으로 평가합니다.\n" +
-                    "• 강 매수 · 매수: 급락 후 바닥 반등 초입 + 보조지표 상승 전환 4개 · 3개\n" +
+                    "• 강 매수 · 매수: 급락 후 바닥 반등 초입 + 보조지표 상승 전환 4개 · 3개 + 기준 6종목 유사도 85 · 70점 이상\n" +
                     "• 관심: 급락 후 반등 초입이지만 보조지표 전환이 부족\n" +
                     "• 강 매도 · 매도: 급등 후 고점에서 꺾임 + 보조지표 하락 전환 4개 · 3개\n" +
                     "• 관망: 그 외",
@@ -189,6 +189,7 @@ private fun MyStockCard(ms: MyStock, onRemove: () -> Unit, onOpen: () -> Unit) {
                             LabeledValue("고점 대비", fmtPct(r.fromPeak))
                             LabeledValue("바닥 대비", fmtPct(r.rebound))
                             LabeledValue("20일선", if (r.close >= r.ind.ma20[r.t]) "위" else "아래")
+                            LabeledValue("유사도", "${r.score.toInt()}점")
                         }
                     }
                 }

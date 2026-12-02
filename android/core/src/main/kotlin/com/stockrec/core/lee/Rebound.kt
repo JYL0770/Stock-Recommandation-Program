@@ -131,6 +131,9 @@ class LeeResult(
     val sellSignals: List<LeeCheck>,
     val peak: Double, val peakIdx: Int,
     val trough: Double, val troughIdx: Int,
+    /** 기준 6종목(기아·LG전자·엑스게이트·주성엔지니어링·두산에너빌리티·미래에셋증권)과 닮은 정도 0~100 */
+    val score: Double = 0.0,
+    val scoreParts: List<Pair<String, Double>> = emptyList(),
 ) {
     val bars get() = ind.bars
     val close get() = ind.close[t]
@@ -145,15 +148,14 @@ class LeeResult(
     val nSignals get() = signals.count { it.ok }
     val daysFromTrough get() = t - troughIdx
 
-    /** 정렬용: 등급 → 신호 수 → 하락폭 큰 순 */
-    val sortKey get() = Triple(grade.rank, -nSignals, -drop)
 
     /** 판정 이유 한 줄 */
     fun reason(): String = when (grade) {
-        LeeGrade.STRONG_BUY -> "고점 대비 ${pct(drop)} 급락 후 바닥에서 ${pct(rebound)} 반등, 보조지표 ${signals.size}개 모두 상승 전환"
+        LeeGrade.STRONG_BUY -> "고점 대비 ${pct(drop)} 급락 후 바닥에서 ${pct(rebound)} 반등, 보조지표 ${signals.size}개 모두 상승 전환 (유사도 ${score.toInt()}점)"
         LeeGrade.BUY -> "고점 대비 ${pct(drop)} 급락 후 ${pct(rebound)} 반등, 보조지표 $nSignals/${signals.size} 상승 전환 (" +
             signals.filterNot { it.ok }.joinToString(", ") { "${it.label} 미충족" } + ")"
-        LeeGrade.WATCH -> "급락 후 반등 중이지만 보조지표 상승 전환이 부족 ($nSignals/${signals.size})"
+        LeeGrade.WATCH -> "급락 후 반등 중이지만 " + if (nSignals < 3) "보조지표 상승 전환이 부족 ($nSignals/${signals.size})"
+            else "기준 종목과의 유사도가 낮음 (${score.toInt()}점)"
         LeeGrade.SELL, LeeGrade.STRONG_SELL ->
             "최근 고점에서 꺾이며 보조지표 ${sellSignals.count { it.ok }}/${sellSignals.size} 하락 전환 (" +
                 sellSignals.filter { it.ok }.joinToString(", ") { it.label } + ")"
@@ -166,7 +168,16 @@ class LeeResult(
 }
 
 object Rebound {
-    fun sort(list: List<LeeResult>) = list.sortedWith(compareBy<LeeResult>({ it.grade.rank }, { -it.nSignals }, { -it.drop }))
+    /** 등급 → 유사도 → 신호 수 → 하락폭 */
+    fun sort(list: List<LeeResult>) = list.sortedWith(compareBy<LeeResult>({ it.grade.rank }, { -it.score }, { -it.nSignals }, { -it.drop }))
+
+    /** 강 매수·매수에 필요한 최소 유사도 */
+    const val STRONG_SCORE = 85.0
+    const val BUY_SCORE = 70.0
+
+    /** z0 에서 0 → a~b 구간 1 → z1 에서 0 인 사다리꼴 */
+    private fun tri(x: Double, z0: Double, a: Double, b: Double, z1: Double): Double =
+        if (x.isNaN()) 0.0 else minOf((x - z0) / (a - z0), (z1 - x) / (z1 - b)).coerceIn(0.0, 1.0)
 
     /** 종목 일봉 판정. t: 판정 시점 (기본 마지막 봉) */
     fun evaluate(s: StockSeries, p: LeeParams = LeeParams(), t0: Int? = null): LeeResult? {
@@ -234,17 +245,30 @@ object Rebound {
             LeeCheck("arrow", "스토캐스틱 매도 신호", sellArrowAt != null, sellArrowAt?.let { "${bars[it].date}" } ?: "없음"),
         )
 
+        // ---------------------------------------------------- 기준 6종목과 닮은 정도 (스크린샷 시점 값 기준)
+        //  하락 49~62%, 반등 14~33%, 60일선 아래(0.67~0.95배), 매수 신호 1~7봉 전, 스토캐스틱 오실레이터 1.7~7.5, CCI 40~151 & 시그널 위
+        val arrowAge = (t downTo maxOf(1, t - 30)).firstOrNull { ind.buyArrow[it] }?.let { t - it } ?: 99
+        val parts = listOf(
+            "하락폭" to 20 * tri(drop, 0.30, 0.45, 0.62, 0.85),
+            "반등폭" to 20 * tri(reb, 0.05, 0.13, 0.33, 0.50),
+            "60일선 아래" to 15 * tri(c / ind.ma60[t], 0.50, 0.67, 0.96, 1.05),
+            "매수 신호 신선도" to 15 * when { arrowAge <= 7 -> 1.0; arrowAge <= 10 -> 0.5; else -> 0.0 },
+            "스토캐스틱 초입" to 15 * tri(ind.stochOsc[t], 0.0, 1.5, 8.0, 12.0),
+            "CCI 상향" to 15 * if (ind.cci[t] > ind.cciSignal[t] && ind.cci[t] in 30.0..160.0) 1.0 else 0.0,
+        )
+        val score = parts.sumOf { it.second }
+
         val nSig = signals.count { it.ok }
         val nSell = sellSignals.count { it.ok }
         val grade = when {
-            setup.all { it.ok } && nSig == signals.size -> LeeGrade.STRONG_BUY
-            setup.all { it.ok } && nSig >= 3 -> LeeGrade.BUY
+            setup.all { it.ok } && nSig == signals.size && score >= STRONG_SCORE -> LeeGrade.STRONG_BUY
+            setup.all { it.ok } && nSig >= 3 && score >= BUY_SCORE -> LeeGrade.BUY
             setup.all { it.ok } -> LeeGrade.WATCH
             sellSetup.all { it.ok } && nSell == sellSignals.size -> LeeGrade.STRONG_SELL
             sellSetup.all { it.ok } && nSell >= 3 -> LeeGrade.SELL
             else -> LeeGrade.HOLD
         }
-        return LeeResult(s.info, ind, t, grade, setup, signals, sellSetup, sellSignals, peak, pk, trough, tr)
+        return LeeResult(s.info, ind, t, grade, setup, signals, sellSetup, sellSignals, peak, pk, trough, tr, score, parts)
     }
 
     private fun pct(x: Double) = LeeResult.pct(x)

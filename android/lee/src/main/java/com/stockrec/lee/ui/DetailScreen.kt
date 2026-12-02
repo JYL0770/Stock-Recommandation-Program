@@ -77,7 +77,7 @@ fun DetailScreen(r: LeeResult, contentPadding: PaddingValues) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             GradeBadge(r.grade)
             Spacer(Modifier.width(10.dp))
-            Text("상승 전환 신호 ${r.nSignals}/${r.signals.size}", style = MaterialTheme.typography.bodyMedium)
+            Text("상승 전환 신호 ${r.nSignals}/${r.signals.size} · 유사도 ${r.score.toInt()}점", style = MaterialTheme.typography.bodyMedium)
         }
         Text(r.reason(), style = MaterialTheme.typography.bodySmall, color = gradeColor(r.grade), modifier = Modifier.padding(vertical = 6.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -117,11 +117,32 @@ fun DetailScreen(r: LeeResult, contentPadding: PaddingValues) {
         CheckCard("① 급락 후 반등 초입 (모두 충족해야 함)", r.setup)
         Spacer(Modifier.height(8.dp))
         CheckCard("② 보조지표 상승 전환 (4개 = 강 매수, 3개 = 매수)", r.signals)
+        Spacer(Modifier.height(8.dp))
+        ScoreCard(r)
         if (r.grade.isSell) {
             Spacer(Modifier.height(8.dp))
             CheckCard("매도 쪽: 급등 후 꺾임", r.sellSetup + r.sellSignals)
         }
         Spacer(Modifier.height(24.dp))
+    }
+}
+
+@Composable
+private fun ScoreCard(r: LeeResult) {
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(12.dp)) {
+            Text("③ 기준 6종목과의 유사도 ${r.score.toInt()}점 (강 매수 85점 · 매수 70점 이상)", style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Bold)
+            Text("기아·LG전자·엑스게이트·주성엔지니어링·두산에너빌리티·미래에셋증권 차트의 공통 특징과 비교",
+                style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            val max = mapOf("하락폭" to 20, "반등폭" to 20)
+            for ((name, v) in r.scoreParts) {
+                Row(Modifier.fillMaxWidth().padding(top = 4.dp)) {
+                    Text(name, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                    Text("${fmtNum(v, 0)} / ${max[name] ?: 15}", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
     }
 }
 

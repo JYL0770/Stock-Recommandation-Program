@@ -78,8 +78,9 @@ fun RecommendScreen(
             }
             Text(
                 "최근 고점에서 ${p.minDropPct}% 이상 급락한 뒤 최근 ${p.troughWindow}일 안에 바닥을 찍고 반등을 시작한 종목 " +
-                    "(바닥 대비 +5~${p.maxReboundPct}%, 고점의 80% 이하). 그중 스토캐스틱 오실레이터·MACD 오실레이터·CCI·스토캐스틱 매수 신호가 " +
-                    "4개 모두 상승 전환이면 강 매수, 3개면 매수, 그 이하면 관심입니다.",
+                    "(바닥 대비 +5~${p.maxReboundPct}%, 고점의 80% 이하). 스토캐스틱 오실레이터·MACD 오실레이터·CCI·스토캐스틱 매수 신호가 " +
+                    "4개 모두 상승 전환이고 기준 6종목(기아·LG전자 등)과의 유사도 85점 이상이면 강 매수, 3개 이상·70점 이상이면 매수, 그 외는 관심. " +
+                    "유사도 높은 순으로 보여줍니다.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
@@ -155,7 +156,8 @@ private fun LoadStatus(state: UiState, onRetry: () -> Unit, onUseDemo: () -> Uni
                                 .format(java.time.format.DateTimeFormatter.ofPattern("MM/dd HH:mm"))
                         }.getOrDefault(sc.generatedAt)
                         val c = sc.counts
-                        Text("서버 전체 스캔 $at (${sc.asOf} 종가) · 30% 이상 급락 ${c["drop"] ?: 0} · 반등 초입 ${c["setup"] ?: 0} → 최신 시세로 재확인",
+                        Text("서버 전체 스캔 $at (${sc.asOf} 종가) · 30% 이상 급락 ${c["drop"] ?: 0} · 반등 초입 ${c["setup"] ?: 0} · " +
+                            "강 매수 ${c["strong"] ?: 0} · 매수 ${c["buy"] ?: 0} → 강 매수·매수 후보를 최신 시세로 재확인",
                             style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(top = 2.dp))
                     }
                 }
@@ -184,6 +186,7 @@ private fun ResultCard(r: LeeResult, onClick: () -> Unit) {
                 LabeledValue("고점 대비 하락", fmtPct(-r.drop), DownColor)
                 LabeledValue("바닥 대비 반등", fmtPct(r.rebound), UpColor)
                 LabeledValue("바닥", "${r.bars[r.troughIdx].date.toString().substring(5)} (${r.daysFromTrough}일 전)")
+                LabeledValue("유사도", "${r.score.toInt()}점", gradeColor(r.grade))
             }
             Spacer(Modifier.height(8.dp))
             CheckChips(r.signals, UpColor)

@@ -36,8 +36,8 @@ class LeeRepository(context: Context) {
     private val yahoo = YahooClient()
 
     companion object {
-        const val KR_HISTORY_DAYS = 500       // 거래일 수 (약 2년: 200일선 + 차트)
-        const val US_HISTORY_DAYS = 800       // 달력 일수
+        const val KR_HISTORY_DAYS = 330       // 거래일 수 (200일선 + 1년 차트)
+        const val US_HISTORY_DAYS = 500       // 달력 일수
         const val CACHE_TTL_MS = 3 * 60 * 60 * 1000L
         private const val PARALLEL = 4
         /** 서버(GitHub Actions)가 매일 올리는 주식추천_LEE 전체 시장 스캔 결과 */
