@@ -2,7 +2,6 @@ package com.stockrec.core
 
 import com.stockrec.core.lee.LeeCandidate
 import com.stockrec.core.lee.LeeGrade
-import com.stockrec.core.lee.LeeScan
 import com.stockrec.core.lee.LeeScanSummary
 import com.stockrec.core.lee.Rebound
 import org.junit.Assume.assumeTrue
@@ -102,12 +101,35 @@ class LeeTest {
                     "|stochOsc ${"%.2f".format(r.ind.stochOsc[r.t])}|macdOsc ${"%.1f".format(r.ind.macdOsc[r.t])}|cci ${"%.1f".format(r.ind.cci[r.t])}")
             }
         }
-        // 코스피·코스닥 시총 상위 각 500: 등급별 개수
+        // 코스피·코스닥 시총 상위 각 500: 등급별 개수 + 후보별 특징 (기준 보정용)
         val universe = listOf("KOSPI", "KOSDAQ").flatMap { naver.fetchTopByMarketCap(it, 500) }
-        val sum = LeeScan.run("KR", universe, { naver.fetchDaily(it, 400) }, log = {})
-        println("LEE|COUNT|분석 ${sum.analyzed}/${sum.universe}|${sum.counts}")
-        for (c in sum.candidates.take(60)) {
-            println("LEE|ROW|${c.grade}|${c.ticker}|${c.name}|${c.close}|신호 ${c.nSignals}|하락 ${"%.1f".format(c.drop * 100)}|반등 ${"%.1f".format(c.rebound * 100)}|바닥 ${c.troughDate}")
+        val pool = java.util.concurrent.Executors.newFixedThreadPool(8)
+        val rs = universe.map { info -> pool.submit<com.stockrec.core.lee.LeeResult?> {
+            runCatching { Rebound.evaluate(StockSeries(info, naver.fetchDaily(info.ticker, 400).bars)) }.getOrNull() } }.mapNotNull { it.get() }
+        pool.shutdown()
+        println("LEE|COUNT|분석 ${rs.size}/${universe.size}|" + rs.groupingBy { it.grade }.eachCount())
+        fun streak(a: DoubleArray, t: Int): Int { var k = 0; while (t - k >= 0 && a[t - k] > 0) k++; return k }
+        println("LEEDUMP|ticker|name|grade|drop|rebound|dTrough|dPeak|c_ma20|c_ma60|c_ma200|arrowAge|stoch|stochStreak|macdPct|macdStreak|cci|cciSig|fromPeak|ret5|ret1")
+        for (r in rs.filter { it.setupOk }) {
+            val t = r.t; val i = r.ind
+            val arrow = (t downTo maxOf(1, t - 30)).firstOrNull { i.buyArrow[it] }?.let { t - it } ?: 99
+            println(listOf("LEEDUMP", r.info.ticker, r.info.name, r.grade.name, "%.3f".format(r.drop), "%.3f".format(r.rebound), r.daysFromTrough, t - r.peakIdx,
+                "%.3f".format(r.close / i.ma20[t]), "%.3f".format(r.close / i.ma60[t]), "%.3f".format(r.close / i.ma200[t]), arrow,
+                "%.2f".format(i.stochOsc[t]), streak(i.stochOsc, t), "%.3f".format(i.macdOsc[t] / r.close * 100), streak(i.macdOsc, t),
+                "%.1f".format(i.cci[t]), "%.1f".format(i.cciSignal[t]), "%.3f".format(r.fromPeak),
+                "%.3f".format(r.close / i.close[t - 5] - 1), "%.3f".format(r.close / i.close[t - 1] - 1)).joinToString("|"))
+        }
+        // 스크린샷 종목의 같은 특징 (스크린샷 날짜 기준)
+        for ((tk, d) in samples) {
+            val s = naver.fetchDaily(tk, 400)
+            val r = Rebound.evaluate(s, t0 = s.bars.indexOfLast { !it.date.isAfter(LocalDate.parse(d)) }) ?: continue
+            val t = r.t; val i = r.ind
+            val arrow = (t downTo maxOf(1, t - 30)).firstOrNull { i.buyArrow[it] }?.let { t - it } ?: 99
+            println(listOf("LEESAMPLE", tk, s.info.name, r.grade.name, "%.3f".format(r.drop), "%.3f".format(r.rebound), r.daysFromTrough, t - r.peakIdx,
+                "%.3f".format(r.close / i.ma20[t]), "%.3f".format(r.close / i.ma60[t]), "%.3f".format(r.close / i.ma200[t]), arrow,
+                "%.2f".format(i.stochOsc[t]), streak(i.stochOsc, t), "%.3f".format(i.macdOsc[t] / r.close * 100), streak(i.macdOsc, t),
+                "%.1f".format(i.cci[t]), "%.1f".format(i.cciSignal[t]), "%.3f".format(r.fromPeak),
+                "%.3f".format(r.close / i.close[t - 5] - 1), "%.3f".format(r.close / i.close[t - 1] - 1)).joinToString("|"))
         }
         assertTrue(hit >= 4, "스크린샷 종목 중 조건 충족 $hit/6")
     }
