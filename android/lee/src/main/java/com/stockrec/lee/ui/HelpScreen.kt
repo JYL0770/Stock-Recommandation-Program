@@ -1,0 +1,83 @@
+package com.stockrec.lee.ui
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+
+@Composable
+fun HelpScreen(contentPadding: PaddingValues) {
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(contentPadding).padding(horizontal = 16.dp, vertical = 8.dp)
+    ) {
+        SectionTitle("주식추천_LEE 는?")
+        Text(
+            "기아·LG전자·엑스게이트·주성엔지니어링·두산에너빌리티·미래에셋증권 차트처럼 " +
+                "'크게 떨어진 뒤 바닥을 찍고 막 오르기 시작한' 종목을 일봉 기준으로 찾습니다. " +
+                "추세선 채널을 쓰는 주식추천_YONG 과는 별개의 앱입니다.",
+            style = MaterialTheme.typography.bodyMedium,
+        )
+
+        SectionTitle("① 급락 후 반등 초입 (모두 충족)")
+        Text(
+            "• 급락: 바닥 이전 100일 안의 최고가에서 30% 이상 하락\n" +
+                "• 최근 바닥: 최근 25일 안의 최저가가 바닥이고, 그 뒤로 하루 이상 지남\n" +
+                "• 반등: 현재가가 바닥보다 5% ~ 50% 높음\n" +
+                "• 초입: 현재가가 고점의 80% 이하 (아직 많이 오르지 않음)",
+            style = MaterialTheme.typography.bodyMedium,
+        )
+
+        SectionTitle("② 보조지표 상승 전환")
+        Text(
+            "• 스토캐스틱 오실레이터(12,26,9) > 0 이고 2일 전보다 상승\n" +
+                "   (Fast %K(12)에 MACD 방식 12·26·9 적용)\n" +
+                "• MACD 오실레이터(12,26,9) > 0 이고 2일 전보다 상승\n" +
+                "• CCI(9) 가 시그널(9) 위 (CCI −100 이상)\n" +
+                "• 스토캐스틱 매수 신호: 최근 10일 안에 Slow %K(12,5)가 %D(5)를 아래에서 위로 돌파 (%K 50 미만, 차트의 ▲)",
+            style = MaterialTheme.typography.bodyMedium,
+        )
+
+        SectionTitle("등급")
+        Text(
+            "• 강 매수: ① 모두 + ② 4개 모두\n" +
+                "• 매수: ① 모두 + ② 3개\n" +
+                "• 관심: ① 모두 + ② 2개 이하\n" +
+                "• 강 매도 · 매도 (내 주식 평가): 최근 100일 저점에서 30% 이상 오른 뒤 25일 안의 고점에서 5% 이상 내려오고, " +
+                "보조지표 하락 전환 4개 · 3개 (오실레이터 2개 음수·하락, CCI 시그널 아래, 스토캐스틱 매도 신호 ▼)\n" +
+                "• 관망: 그 외",
+            style = MaterialTheme.typography.bodyMedium,
+        )
+
+        SectionTitle("차트")
+        Text(
+            "캔들 + 20일(노랑)·60일(초록)·200일(파랑) 이동평균, ▲ 스토캐스틱 매수 신호, ▼ 매도 신호, 점선은 고점·바닥. " +
+                "아래로 스토캐스틱 오실레이터, MACD 오실레이터, CCI(주황)·시그널(보라).",
+            style = MaterialTheme.typography.bodySmall,
+        )
+
+        SectionTitle("데이터")
+        Text(
+            "국내: 네이버 금융 공개 시세 / 해외: Yahoo Finance 공개 시세. " +
+                "'전체 종목'은 매일 장 마감 후 서버(GitHub Actions)가 시장 전체를 스캔한 결과(lee-scan-latest)를 받아 후보만 최신 시세로 다시 확인합니다. " +
+                "공식 Open API가 아니므로 형식이 바뀌면 동작하지 않을 수 있습니다.",
+            style = MaterialTheme.typography.bodySmall,
+        )
+
+        SectionTitle("유의 사항")
+        Text(
+            "급락한 종목은 반등하다가도 다시 하락할 수 있습니다. 과거 가격만으로 기계적으로 고른 참고 정보이며 투자 권유가 아닙니다. " +
+                "모든 투자 판단과 책임은 본인에게 있습니다.",
+            style = MaterialTheme.typography.bodySmall,
+        )
+        Spacer(Modifier.height(24.dp))
+    }
+}

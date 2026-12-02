@@ -1,0 +1,99 @@
+name: android-lee
+
+# 주식추천_LEE (급락 후 바닥 반등 초입) 앱 빌드·배포 — 주식추천_YONG 과 별개의 앱 (패키지 com.stockrec.lee)
+on:
+  push:
+    paths: ["android/lee/**", "android/core/**", "android/*.kts", "android/scripts/lee_*", ".github/workflows/android-lee.yml"]
+  pull_request:
+    paths: ["android/lee/**", "android/core/**", "android/*.kts", "android/scripts/lee_*", ".github/workflows/android-lee.yml"]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: LEE 엔진 테스트
+        run: ./gradlew :core:test --tests "*LeeTest*" --stacktrace
+
+      - name: 스크린샷 6종목 판정 + 시총 상위 스캔 (실시세)
+        continue-on-error: true
+        env:
+          NETWORK_TESTS: "1"
+        run: ./gradlew :core:test --tests "*LeeTest.liveSamples" --rerun-tasks -i | grep -E "LEE\||FAILED|AssertionError" || true
+
+      - name: APK 빌드
+        run: ./gradlew :lee:assembleRelease --stacktrace
+
+      - name: APK 이름 정리
+        run: cp lee/build/outputs/apk/release/lee-release.apk StockRec_LEE.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: stock-lee-apk
+          path: android/StockRec_LEE.apk
+
+  screenshots:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: stock-lee-apk
+      - name: KVM 활성화
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: 에뮬레이터에서 실행 + 스크린샷
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          script: bash android/scripts/lee_emulator_screenshots.sh StockRec_LEE.apk shots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lee-screenshots
+          path: shots/
+      - name: 스크린샷을 로그로 출력 (아티팩트 접근이 어려운 환경용)
+        if: always()
+        run: |
+          for f in shots/*.png shots/*.txt; do
+            [ -f "$f" ] || continue
+            echo "SHOT_BEGIN $(basename "$f")"; base64 -w 100 "$f" | sed 's/^/B64 /'; echo "SHOT_END"
+          done
+
+  release:
+    # 휴대폰 브라우저에서 바로 받을 수 있도록 최신 주식추천_LEE APK 를 'android-lee-latest' 사전 릴리스로 게시
+    needs: build
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: stock-lee-apk
+      - name: 사전 릴리스 갱신
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release delete android-lee-latest --yes --cleanup-tag || true
+          gh release create android-lee-latest StockRec_LEE.apk \
+            --prerelease --target "$GITHUB_SHA" \
+            --title "주식추천_LEE 최신 빌드 (${GITHUB_SHA::7})" \
+            --notes "주식추천_LEE (급락 후 바닥 반등 초입) Android 앱. 주식추천_YONG 과 별개의 앱으로 함께 설치할 수 있습니다. 휴대폰에서 StockRec_LEE.apk 를 받아 설치하세요 (Android 8.0 이상, '알 수 없는 앱 설치' 허용 필요). 브랜치: ${GITHUB_REF_NAME}"

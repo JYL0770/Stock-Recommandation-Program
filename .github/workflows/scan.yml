@@ -1,5 +1,7 @@
 name: market-scan
 
+# (주식추천_YONG 용 스캔. 주식추천_LEE 스캔은 lee-scan.yml)
+
 # 국내 전체(코스피·코스닥) + 미국 전체(NYSE·NASDAQ·AMEX + OTC) 추세선 매수권 스캔.
 # 결과(scan_kr.json, scan_us.json)를 'scan-latest' 사전 릴리스에 올리면 앱이 받아서 사용합니다.
 # ※ schedule 은 기본 브랜치(main)에 이 파일이 있어야 동작합니다.
@@ -10,7 +12,7 @@ on:
   workflow_dispatch:
   push:
     branches: [ccr-fd613a48-5b8fld]
-    paths: ["android/core/src/main/**", ".github/workflows/scan.yml"]
+    paths: ["android/core/src/main/**", "!android/core/src/main/kotlin/com/stockrec/core/lee/**", ".github/workflows/scan.yml"]
 
 permissions:
   contents: write

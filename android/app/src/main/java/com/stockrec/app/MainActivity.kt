@@ -105,7 +105,7 @@ fun App(vm: MainViewModel, startTab: Tab, startOpen: String?) {
                     Column {
                         Text(
                             detail?.info?.name ?: indexDetail?.let { "${it.series.info.name} 지수" }
-                                ?: when (tab) { Tab.RECOMMEND -> "주식 추천"; Tab.MY -> "내 주식 평가"; else -> tab.label },
+                                ?: when (tab) { Tab.RECOMMEND -> "주식추천_YONG"; Tab.MY -> "내 주식 평가"; else -> tab.label },
                             maxLines = 1, overflow = TextOverflow.Ellipsis,
                         )
                         if (!inDetail && tab == Tab.RECOMMEND) {

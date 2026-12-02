@@ -1,0 +1,160 @@
+package com.stockrec.core.lee
+
+import com.stockrec.core.NaverClient
+import com.stockrec.core.StockInfo
+import com.stockrec.core.StockSeries
+import com.stockrec.core.UsUniverse
+import com.stockrec.core.YahooClient
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.intOrNull
+import java.io.File
+import java.time.Instant
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
+
+/** 주식추천_LEE 전체 시장 스캔 후보 (관심 이상) */
+data class LeeCandidate(
+    val ticker: String, val name: String, val market: String, val close: Double,
+    val grade: String, val nSignals: Int, val drop: Double, val rebound: Double, val troughDate: String,
+)
+
+data class LeeScanSummary(
+    val region: String,
+    val generatedAt: String,
+    val asOf: String,
+    val universe: Int,
+    val analyzed: Int,
+    val counts: Map<String, Int>,
+    val candidates: List<LeeCandidate>,
+    /** 종목 검색용 전체 목록 */
+    val symbols: List<StockInfo> = emptyList(),
+) {
+    fun toJson(pretty: Boolean = true): String {
+        fun o(vararg p: Pair<String, JsonElement>) = JsonObject(p.toMap())
+        fun num(x: Double) = JsonPrimitive(if (x.isNaN()) 0.0 else Math.round(x * 10000) / 10000.0)
+        val root = o(
+            "app" to JsonPrimitive("주식추천_LEE"),
+            "region" to JsonPrimitive(region), "generatedAt" to JsonPrimitive(generatedAt), "asOf" to JsonPrimitive(asOf),
+            "universe" to JsonPrimitive(universe), "analyzed" to JsonPrimitive(analyzed),
+            "counts" to JsonObject(counts.mapValues { JsonPrimitive(it.value) }),
+            "candidates" to JsonArray(candidates.map {
+                o("ticker" to JsonPrimitive(it.ticker), "name" to JsonPrimitive(it.name), "market" to JsonPrimitive(it.market),
+                    "close" to JsonPrimitive(it.close), "grade" to JsonPrimitive(it.grade), "nSignals" to JsonPrimitive(it.nSignals),
+                    "drop" to num(it.drop), "rebound" to num(it.rebound), "troughDate" to JsonPrimitive(it.troughDate))
+            }),
+            "symbols" to JsonArray(symbols.map { JsonArray(listOf(JsonPrimitive(it.ticker), JsonPrimitive(it.name), JsonPrimitive(it.market))) }),
+        )
+        return Json { prettyPrint = pretty }.encodeToString(JsonObject.serializer(), root)
+    }
+
+    companion object {
+        fun fromJson(text: String): LeeScanSummary {
+            val r = Json.parseToJsonElement(text) as JsonObject
+            fun s(o: JsonObject, k: String) = (o[k] as? JsonPrimitive)?.contentOrNull ?: ""
+            fun i(o: JsonObject, k: String) = (o[k] as? JsonPrimitive)?.intOrNull ?: 0
+            fun d(o: JsonObject, k: String) = (o[k] as? JsonPrimitive)?.contentOrNull?.toDoubleOrNull() ?: Double.NaN
+            return LeeScanSummary(
+                s(r, "region"), s(r, "generatedAt"), s(r, "asOf"), i(r, "universe"), i(r, "analyzed"),
+                (r["counts"] as? JsonObject)?.mapValues { (it.value as? JsonPrimitive)?.intOrNull ?: 0 } ?: emptyMap(),
+                (r["candidates"] as? JsonArray)?.mapNotNull { e ->
+                    val o = e as? JsonObject ?: return@mapNotNull null
+                    LeeCandidate(s(o, "ticker"), s(o, "name"), s(o, "market"), d(o, "close"), s(o, "grade"), i(o, "nSignals"),
+                        d(o, "drop"), d(o, "rebound"), s(o, "troughDate"))
+                } ?: emptyList(),
+                (r["symbols"] as? JsonArray)?.mapNotNull { e ->
+                    val a = e as? JsonArray ?: return@mapNotNull null
+                    fun at(i: Int) = (a.getOrNull(i) as? JsonPrimitive)?.contentOrNull ?: ""
+                    StockInfo(at(0), at(1), at(2)).takeIf { it.ticker.isNotEmpty() }
+                } ?: emptyList(),
+            )
+        }
+    }
+}
+
+object LeeScan {
+    fun run(
+        region: String,
+        universe: List<StockInfo>,
+        fetch: (String) -> StockSeries,
+        threads: Int = 8,
+        log: (String) -> Unit = ::println,
+    ): LeeScanSummary {
+        val pool = Executors.newFixedThreadPool(threads)
+        val done = AtomicInteger()
+        val futures = universe.map { info ->
+            pool.submit<LeeResult?> {
+                val r = runCatching {
+                    val s = fetch(info.ticker)
+                    val merged = when {
+                        region == "KR" -> StockSeries(info.copy(name = s.info.name.takeIf { it != info.ticker } ?: info.name), s.bars)
+                        s.info.market == "US" -> StockSeries(s.info.copy(market = info.market), s.bars)
+                        else -> s
+                    }
+                    Rebound.evaluate(merged)
+                }.getOrNull()
+                val n = done.incrementAndGet()
+                if (n % 500 == 0) log("$region 진행 $n/${universe.size}")
+                r
+            }
+        }
+        val ok = futures.mapNotNull { it.get() }
+        pool.shutdown(); pool.awaitTermination(1, TimeUnit.MINUTES)
+
+        val cands = Rebound.sort(ok.filter { it.setupOk }).map {
+            LeeCandidate(it.info.ticker, it.info.name, it.info.market, it.close, it.grade.name, it.nSignals, it.drop, it.rebound,
+                it.bars[it.troughIdx].date.toString())
+        }
+        return LeeScanSummary(
+            region = region,
+            generatedAt = Instant.now().toString(),
+            asOf = ok.maxOfOrNull { it.date }?.toString() ?: "",
+            universe = universe.size,
+            analyzed = ok.size,
+            counts = mapOf(
+                "drop" to ok.count { it.setup[0].ok },
+                "setup" to ok.count { it.setupOk },
+                "strong" to ok.count { it.grade == LeeGrade.STRONG_BUY },
+                "buy" to ok.count { it.grade == LeeGrade.BUY },
+                "watch" to ok.count { it.grade == LeeGrade.WATCH },
+            ),
+            candidates = cands,
+            symbols = run {
+                val real = ok.associate { it.info.ticker to it.info }
+                universe.map { u -> real[u.ticker]?.let { r -> u.copy(name = r.name, market = r.market) } ?: u }
+            },
+        )
+    }
+}
+
+/** gradle :core:leeScan --args="KR out/lee_kr.json" */
+fun main(args: Array<String>) {
+    val region = args.getOrElse(0) { "KR" }.uppercase()
+    val out = File(args.getOrElse(1) { "lee_${region.lowercase()}.json" })
+    val t0 = System.currentTimeMillis()
+    val summary = when (region) {
+        "KR" -> {
+            val naver = NaverClient()
+            val universe = listOf("KOSPI", "KOSDAQ").flatMap { naver.fetchTopByMarketCap(it, 5000) }.distinctBy { it.ticker }
+            println("KR 전체 ${universe.size}종목")
+            LeeScan.run("KR", universe, { naver.fetchDaily(it, 400) })
+        }
+        else -> {
+            val yahoo = YahooClient()
+            val universe = UsUniverse.all()
+            println("US 전체 ${universe.size}종목")
+            LeeScan.run("US", universe, { yahoo.fetchDaily(it, 600) }, threads = 6)
+        }
+    }
+    out.absoluteFile.parentFile.mkdirs()
+    out.writeText(summary.toJson())
+    println("완료 ${(System.currentTimeMillis() - t0) / 1000}초: 분석 ${summary.analyzed}/${summary.universe}, 카운트 ${summary.counts}")
+    for (c in summary.candidates.filter { it.grade != LeeGrade.WATCH.name }.take(80)) {
+        println("LEE|${c.grade}|${c.ticker}|${c.name}|${c.market}|${c.close}|신호${c.nSignals}|하락${"%.1f".format(c.drop * 100)}|반등${"%.1f".format(c.rebound * 100)}|바닥${c.troughDate}")
+    }
+}

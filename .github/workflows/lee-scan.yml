@@ -1,0 +1,54 @@
+name: lee-scan
+
+# 주식추천_LEE 전체 시장 스캔 (국내 코스피·코스닥 + 미국 NYSE·NASDAQ·AMEX·OTC).
+# 결과(lee_kr.json, lee_us.json)를 'lee-scan-latest' 사전 릴리스에 올리면 주식추천_LEE 앱이 받아서 사용합니다.
+# ※ schedule 은 기본 브랜치(main)에 이 파일이 있어야 동작합니다.
+on:
+  schedule:
+    - cron: "52 7 * * 1-5"    # 국내 장 마감 후 (16:52 KST)
+    - cron: "46 21 * * 1-5"   # 미국 장 마감 후 (06:46 KST)
+  workflow_dispatch:
+  push:
+    branches: [ccr-fd613a48-5b8fld]
+    paths: ["android/core/src/main/kotlin/com/stockrec/core/lee/**", ".github/workflows/lee-scan.yml"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: lee-scan
+  cancel-in-progress: false
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: 국내 전체 스캔
+        continue-on-error: true
+        run: ./gradlew :core:leeScan --args="KR $PWD/scan/lee_kr.json"
+
+      - name: 미국 전체 스캔 (OTC 포함)
+        continue-on-error: true
+        run: ./gradlew :core:leeScan --args="US $PWD/scan/lee_us.json"
+
+      - name: 결과 게시 (lee-scan-latest)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          ls -la scan/
+          gh release view lee-scan-latest >/dev/null 2>&1 || gh release create lee-scan-latest --prerelease \
+            --title "주식추천_LEE 전체 시장 스캔 결과 (앱 데이터)" \
+            --notes "주식추천_LEE 앱이 사용하는 급락 후 반등 초입 스캔 결과입니다. 매일 장 마감 후 자동 갱신됩니다."
+          gh release upload lee-scan-latest scan/*.json --clobber

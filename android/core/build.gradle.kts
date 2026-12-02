@@ -1,7 +1,7 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
-    id("org.jetbrains.kotlin.jvm") version "2.0.21"
+    id("org.jetbrains.kotlin.jvm")
 }
 
 java {
@@ -28,6 +28,14 @@ tasks.test {
 tasks.register<JavaExec>("scan") {
     group = "application"
     mainClass.set("com.stockrec.core.MarketScanKt")
+    classpath = sourceSets["main"].runtimeClasspath
+    jvmArgs("-Xmx2g")
+}
+
+// 주식추천_LEE 전체 시장 스캔: ./gradlew :core:leeScan --args="KR build/scan/lee_kr.json"
+tasks.register<JavaExec>("leeScan") {
+    group = "application"
+    mainClass.set("com.stockrec.core.lee.LeeScanKt")
     classpath = sourceSets["main"].runtimeClasspath
     jvmArgs("-Xmx2g")
 }
