@@ -1,6 +1,7 @@
 package com.stockrec.lee
 
 import android.content.Context
+import com.stockrec.core.lee.ConditionSearch
 import com.stockrec.core.lee.LeeParams
 
 enum class DataSource(val label: String) { LIVE("실시간 시세"), DEMO("데모 (가상 종목)") }
@@ -33,6 +34,8 @@ data class Settings(
     val maxReboundPct: Int = 50,
     /** 내 주식: "KR:005930", "US:AAPL" 형식 */
     val myStocks: List<String> = emptyList(),
+    /** 조건검색식 A~H (켜기/끄기·기준값) */
+    val cond: ConditionSearch.Params = ConditionSearch.Params(),
 ) {
     val params get() = LeeParams(minDrop = minDropPct / 100.0, troughWindow = troughWindow, maxRebound = maxReboundPct / 100.0)
 
@@ -63,6 +66,7 @@ class SettingsStore(context: Context) {
             troughWindow = p.getInt("troughWindow", d.troughWindow),
             maxReboundPct = p.getInt("maxReboundPct", d.maxReboundPct),
             myStocks = list("myStocks"),
+            cond = ConditionSearch.Params.decode(p.getString("cond", null)),
         )
     }
 
@@ -81,6 +85,7 @@ class SettingsStore(context: Context) {
             .putInt("troughWindow", s.troughWindow)
             .putInt("maxReboundPct", s.maxReboundPct)
             .putString("myStocks", s.myStocks.joinToString(","))
+            .putString("cond", s.cond.encode())
             .apply()
     }
 }

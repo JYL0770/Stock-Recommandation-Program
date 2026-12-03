@@ -7,6 +7,7 @@ on:
   schedule:
     - cron: "52 7 * * 1-5"    # 국내 장 마감 후 (16:52 KST)
     - cron: "46 21 * * 1-5"   # 미국 장 마감 후 (06:46 KST)
+    - cron: "13 0-6 * * 1-5"  # 국내 장중 매시간 (09:13~15:13 KST) — 조건검색 실시간 감시용, 국내만
   workflow_dispatch:
   push:
     branches: [ccr-fd613a48-5b8fld]
@@ -39,6 +40,7 @@ jobs:
         run: ./gradlew :core:leeScan --args="KR $PWD/scan/lee_kr.json"
 
       - name: 미국 전체 스캔 (OTC 포함)
+        if: github.event.schedule != '13 0-6 * * 1-5'
         continue-on-error: true
         run: ./gradlew :core:leeScan --args="US $PWD/scan/lee_us.json"
 

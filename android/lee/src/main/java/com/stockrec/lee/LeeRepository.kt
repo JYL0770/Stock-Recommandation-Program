@@ -138,6 +138,15 @@ class LeeRepository(context: Context) {
     fun fetchInvestor(r: Region, ticker: String): List<com.stockrec.core.InvestorDay>? =
         if (r == Region.KR) runCatching { naver.fetchInvestorTrend(ticker, 10) }.getOrNull() else null
 
+    /** 조건검색 실시간 갱신용: 국내 최근 일봉(이격도 계산용 짧은 구간) + 수급 → 판정 입력값 */
+    fun fetchCondSnap(ticker: String, name: String, market: String): com.stockrec.core.lee.ConditionSearch.Snap {
+        val s = naver.fetchDaily(ticker, 45)
+        val bars = s.bars.sortedBy { it.date }
+        require(bars.size >= 22) { "시세가 너무 짧습니다" }
+        val inv = runCatching { naver.fetchInvestorTrend(ticker, 10) }.getOrNull()
+        return com.stockrec.core.lee.ConditionSearch.snap(ticker, name.takeIf { it != ticker } ?: s.info.name, market, bars, bars.lastIndex, inv)
+    }
+
     /** 한 종목 일봉 (국내: 네이버 / 해외: Yahoo) */
     fun fetchOne(r: Region, ticker: String): StockSeries =
         if (r == Region.KR) naver.fetchDaily(ticker, KR_HISTORY_DAYS) else yahoo.fetchDaily(ticker, US_HISTORY_DAYS)

@@ -122,7 +122,13 @@ fun HistChart(values: DoubleArray, modifier: Modifier = Modifier, fmt: (Double) 
 
 /** 선 패널 (예: CCI + 시그널, 기준선 ±100) */
 @Composable
-fun LinePanel(lines: List<Series>, modifier: Modifier = Modifier, hLines: List<Double> = emptyList(), fmt: (Double) -> String = { fmtNum(it, 0) }) {
+fun LinePanel(
+    lines: List<Series>, modifier: Modifier = Modifier, hLines: List<Double> = emptyList(), fmt: (Double) -> String = { fmtNum(it, 0) },
+    /** 첫 번째 선 위에 찍을 점 (인덱스, 색) — 예: 이격도 상향돌파 지점 */
+    dots: List<Pair<Int, Color>> = emptyList(),
+    /** 마지막 값 표시 */
+    showLast: Boolean = false,
+) {
     val measurer = rememberTextMeasurer()
     val style = TextStyle(fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
     val grid = MaterialTheme.colorScheme.outlineVariant
@@ -139,6 +145,18 @@ fun LinePanel(lines: List<Series>, modifier: Modifier = Modifier, hLines: List<D
         fun y(v: Double) = (bottom - (bottom - top) * ((v - lo) / (hi - lo))).toFloat()
         yAxis(measurer, style, grid, hLines, right, ::y, fmt)
         for (l in lines) path(l, ::x, ::y)
+        lines.firstOrNull()?.let { l ->
+            for ((i, c) in dots) {
+                val v = l.values.getOrNull(i) ?: continue
+                if (v.isNaN()) continue
+                drawCircle(Color.White, 4.5.dp.toPx(), Offset(x(i), y(v)))
+                drawCircle(c, 3.5.dp.toPx(), Offset(x(i), y(v)))
+            }
+            if (showLast) l.values.lastOrNull { !it.isNaN() }?.let { last ->
+                val t = measurer.measure(fmt(last), style.copy(color = l.color, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold))
+                drawText(t, topLeft = Offset(right + 4.dp.toPx(), (y(last) - t.size.height / 2).coerceIn(0f, size.height - t.size.height)))
+            }
+        }
     }
 }
 

@@ -37,6 +37,8 @@ data class LeeScanSummary(
     val candidates: List<LeeCandidate>,
     /** 종목 검색용 전체 목록 */
     val symbols: List<StockInfo> = emptyList(),
+    /** 조건검색 A~H 감시 대상 (국내, 거래 활발한 종목): 앱이 조건식 설정대로 바로 판정 */
+    val condRows: List<ConditionSearch.Snap> = emptyList(),
 ) {
     fun toJson(pretty: Boolean = true): String {
         fun o(vararg p: Pair<String, JsonElement>) = JsonObject(p.toMap())
@@ -52,6 +54,12 @@ data class LeeScanSummary(
                     "drop" to num(it.drop), "rebound" to num(it.rebound), "troughDate" to JsonPrimitive(it.troughDate), "score" to num(it.score), "cond" to JsonPrimitive(it.cond))
             }),
             "symbols" to JsonArray(symbols.map { JsonArray(listOf(JsonPrimitive(it.ticker), JsonPrimitive(it.name), JsonPrimitive(it.market))) }),
+            "condRows" to JsonArray(condRows.map { c ->
+                fun flags(l: List<Boolean>?) = JsonPrimitive(l?.joinToString("") { if (it) "1" else "0" } ?: "-")
+                JsonArray(listOf(JsonPrimitive(c.ticker), JsonPrimitive(c.name), JsonPrimitive(c.market), JsonPrimitive(c.date),
+                    num(c.close), num(c.prevClose), num(c.d1), num(c.d0), num(c.amount), num(c.volume),
+                    flags(c.foreign), flags(c.organ), JsonPrimitive(c.flowDates.joinToString(","))))
+            }),
         )
         return Json { prettyPrint = pretty }.encodeToString(JsonObject.serializer(), root)
     }
@@ -75,6 +83,16 @@ data class LeeScanSummary(
                     fun at(i: Int) = (a.getOrNull(i) as? JsonPrimitive)?.contentOrNull ?: ""
                     StockInfo(at(0), at(1), at(2)).takeIf { it.ticker.isNotEmpty() }
                 } ?: emptyList(),
+                (r["condRows"] as? JsonArray)?.mapNotNull { e ->
+                    val a = e as? JsonArray ?: return@mapNotNull null
+                    fun at(i: Int) = (a.getOrNull(i) as? JsonPrimitive)?.contentOrNull ?: ""
+                    fun dn(i: Int) = at(i).toDoubleOrNull() ?: Double.NaN
+                    fun flags(i: Int) = at(i).takeIf { it != "-" && it.isNotEmpty() }?.map { it == '1' }
+                    runCatching {
+                        ConditionSearch.Snap(at(0), at(1), at(2), at(3), dn(4), dn(5), dn(6), dn(7), dn(8), dn(9), flags(10), flags(11),
+                            at(12).split(',').filter { it.isNotEmpty() })
+                    }.getOrNull()?.takeIf { it.ticker.isNotEmpty() }
+                } ?: emptyList(),
             )
         }
     }
@@ -86,7 +104,7 @@ object LeeScan {
         universe: List<StockInfo>,
         fetch: (String) -> StockSeries,
         threads: Int = 8,
-        /** 국내: 가격 조건(B·C·D·G·H)을 통과한 종목만 외국인·기관 순매수를 받아 조건검색 판정 */
+        /** 국내: 조건검색 감시 대상(거래 활발)만 외국인·기관 순매수를 받아 조건검색 판정 */
         investor: ((String) -> List<com.stockrec.core.InvestorDay>)? = null,
         log: (String) -> Unit = ::println,
     ): LeeScanSummary {
@@ -101,7 +119,7 @@ object LeeScan {
                         s.info.market == "US" -> StockSeries(s.info.copy(market = info.market), s.bars)
                         else -> s
                     }
-                    val inv = if (investor != null && ConditionSearch.pricePass(merged.bars.sortedBy { it.date }))
+                    val inv = if (investor != null && ConditionSearch.watch(merged.bars.sortedBy { it.date }))
                         runCatching { investor(info.ticker) }.getOrNull() else null
                     Rebound.evaluate(merged, investor = inv)
                 }.getOrNull()
@@ -114,7 +132,7 @@ object LeeScan {
         pool.shutdown(); pool.awaitTermination(1, TimeUnit.MINUTES)
 
         // 앱이 최신 시세로 다시 확인할 후보: 강 매수·매수 (관심은 개수만)
-        val cands = Rebound.sort(ok.filter { it.grade.isBuy || it.condOk }).map {
+        val cands = Rebound.sort(ok.filter { it.grade.isBuy }).map {
             LeeCandidate(it.info.ticker, it.info.name, it.info.market, it.close, it.grade.name, it.nSignals, it.drop, it.rebound,
                 it.bars[it.troughIdx].date.toString(), it.score, it.condOk)
         }
@@ -131,9 +149,13 @@ object LeeScan {
                 "buy" to ok.count { it.grade == LeeGrade.BUY },
                 "watch" to ok.count { it.grade == LeeGrade.WATCH },
                 "cond" to ok.count { it.condOk },
-                "condPrice" to ok.count { r -> r.cond.filter { it.key in setOf("B", "C", "D", "G", "H") }.let { c -> c.isNotEmpty() && c.all { it.ok } } },
+                "condWatch" to ok.count { it.condEval?.snap?.foreign != null },
+                "condC" to ok.count { r -> r.condEval?.ok("C") == true },
+                "condNoA" to ok.count { r -> r.condEval?.let { e -> ConditionSearch.evaluate(e.snap, e.params.toggle("A")).matched } == true },
             ),
             candidates = cands,
+            condRows = ok.mapNotNull { r -> r.condEval?.snap?.takeIf { it.foreign != null } }
+                .sortedWith(compareBy({ -(ConditionSearch.evaluate(it).nPass) }, { kotlin.math.abs(it.d0 - 95) })),
             symbols = run {
                 val real = ok.associate { it.info.ticker to it.info }
                 universe.map { u -> real[u.ticker]?.let { r -> u.copy(name = r.name, market = r.market) } ?: u }
@@ -164,7 +186,11 @@ fun main(args: Array<String>) {
     out.absoluteFile.parentFile.mkdirs()
     out.writeText(summary.toJson())
     println("완료 ${(System.currentTimeMillis() - t0) / 1000}초: 분석 ${summary.analyzed}/${summary.universe}, 카운트 ${summary.counts}")
-    for (c in summary.candidates.filter { it.cond }) println("LEE|COND|${c.ticker}|${c.name}|${c.grade}|${c.close}|유사도${c.score.toInt()}")
+    for (c in summary.condRows) {
+        val e = ConditionSearch.evaluate(c)
+        val noA = ConditionSearch.evaluate(c, e.params.toggle("A"))
+        if (e.matched || noA.matched) println("LEE|COND|${if (e.matched) "A~H" else "A제외"}|${c.ticker}|${c.name}|이격도 ${c.d1}→${c.d0}|외인${c.foreignDays}·기관${c.organDays}|대금${c.amount.toLong()}백만|거래량${c.volume.toLong()}")
+    }
     for (c in summary.candidates.filter { it.grade != LeeGrade.WATCH.name }.take(80)) {
         println("LEE|${c.grade}|${c.ticker}|${c.name}|${c.market}|${c.close}|유사도${c.score.toInt()}|신호${c.nSignals}|하락${"%.1f".format(c.drop * 100)}|반등${"%.1f".format(c.rebound * 100)}|바닥${c.troughDate}")
     }

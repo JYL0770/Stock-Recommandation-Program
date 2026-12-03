@@ -185,7 +185,7 @@ private fun MyStockCard(ms: MyStock, onRemove: () -> Unit, onOpen: () -> Unit) {
                             modifier = Modifier.padding(vertical = 6.dp))
                         if (r.grade.isSell) CheckChips(r.sellSignals, DownColor) else CheckChips(r.signals, UpColor)
                         if (r.cond.isNotEmpty()) {
-                            Text(if (r.condOk) "★ 조건검색 충족" else "조건검색 미충족: " + r.cond.filterNot { it.ok }.joinToString(", ") { it.key },
+                            Text(if (r.condOk) "★ 조건검색 포착" else "조건검색 미충족: " + r.cond.filter { !it.ok && r.condEval?.params?.on(it.key) == true }.joinToString(", ") { it.key },
                                 style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold,
                                 color = if (r.condOk) CondColor else MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(top = 6.dp))

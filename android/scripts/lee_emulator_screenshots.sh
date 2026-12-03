@@ -23,9 +23,23 @@ shot 01b_kr_live_60s 35
 applog logcat_kr
 swipe; shot 01c_kr_scrolled 2
 launch --es region kr --es open FIRST;                  shot 02_kr_detail 15
-launch --es region kr --es open CONDFIRST;              shot 02c_kr_cond_detail 15
-swipe; swipe; swipe; shot 02d_kr_cond_detail_bottom 2
 swipe; shot 02b_kr_detail_scrolled 2
+
+# 1-1) 조건검색 A~H (원본 조건식 → A 해제)
+DEF='ABCDEFGH;95.0;95.0;5;5;50000.0;1000000.0'
+NOA='BCDEFGH;95.0;95.0;5;5;50000.0;1000000.0'
+launch --es region kr --es tab cond --es cond "$DEF";             shot 10a_cond_formula 20
+swipe; shot 10b_cond_formula_scrolled 2
+launch --es region kr --es tab cond --es csub list --es cond "$DEF"; shot 11a_cond_list 15
+launch --es region kr --es tab cond --es csub all --es cond "$DEF";  shot 11b_cond_all 15
+swipe; shot 11c_cond_all_scrolled 2
+launch --es region kr --es tab cond --es csub list --es cond "$NOA"; shot 12_cond_noA_list 15
+launch --es region kr --es tab cond --es csub chart --es cond "$NOA"; shot 13a_cond_chart 25
+swipe; shot 13b_cond_chart_scrolled 2
+swipe; shot 13c_cond_chart_bottom 2
+adb shell input keyevent 4; sleep 2; cap 13d_cond_back
+applog logcat_cond
+launch --es tab cond --es cond "$DEF";                            shot 10c_cond_reset 5
 
 # 2) 해외
 launch --es region us
@@ -45,5 +59,6 @@ applog logcat_my
 # 4) 설정 / 데모
 launch --es tab settings;                               shot 07_settings 5
 launch --es region kr --ez demo true;                   shot 08_kr_demo 12
+launch --es region kr --ez demo true --es tab cond --es csub all --es cond "$NOA"; shot 09_demo_cond_all 15
 applog logcat_demo
 ls -la "$OUT"

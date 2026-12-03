@@ -32,7 +32,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.stockrec.core.lee.ConditionSearch
 import com.stockrec.core.lee.LeeGrade
 import com.stockrec.lee.DataSource
 import com.stockrec.lee.Pick
@@ -98,9 +97,6 @@ fun RecommendScreen(
                 for (g in TABS) {
                     FilterChip(selected = !condTab && tab == g, onClick = { tabKey = g.name }, label = { Text("${g.label} ${byGrade[g]?.size ?: 0}") })
                 }
-                if (region == Region.KR) {
-                    FilterChip(selected = condTab, onClick = { tabKey = COND }, label = { Text("★ 조건검색 ${condList.size}") })
-                }
             }
         }
 
@@ -108,7 +104,7 @@ fun RecommendScreen(
             item {
                 Card(Modifier.fillMaxWidth()) {
                     Text(
-                        if (condTab) "오늘은 조건검색(${ConditionSearch.FORMULA})을 모두 만족하는 종목이 없습니다." else when (tab) {
+                        if (condTab) "조건검색은 아래 '조건검색' 탭에서 확인하세요." else when (tab) {
                             LeeGrade.STRONG_BUY -> "오늘은 강 매수(4개 신호 모두 충족) 종목이 없습니다. 매수·관심 탭을 확인해 보세요."
                             LeeGrade.BUY -> "매수(신호 3개) 종목이 없습니다."
                             else -> if (state.scan != null) "관심 종목(반등 초입이지만 신호·유사도 부족)은 전체 스캔에서 개수만 집계합니다 " +
@@ -121,14 +117,6 @@ fun RecommendScreen(
             }
         }
 
-        if (condTab) {
-            item {
-                Text("조건검색: ${ConditionSearch.FORMULA}\n" +
-                    "B 이격도(20) 상승 · C 이격도(20) 95 상향돌파 · D 종가 1,000원 이상 · E 외국인 10일 중 5일 순매수 · " +
-                    "F 기관 10일 중 5일 순매수 · G 거래대금 500억~1조원 · H 거래량 100만주 이상",
-                    style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
         items(list, key = { it.info.ticker }) { r -> PickCard(r) { onOpen(r.info.ticker) } }
 
         item {
@@ -200,7 +188,7 @@ private fun PickCard(r: Pick, onClick: () -> Unit) {
                     Text(fmtPrice(r.close, m), fontWeight = FontWeight.Bold)
                     Text("${r.grade.label} · ${r.score.toInt()}점", fontWeight = FontWeight.Bold, color = gradeColor(r.grade),
                         style = MaterialTheme.typography.labelMedium)
-                    if (r.cond) Text("★ 조건검색 충족", fontWeight = FontWeight.Bold, color = CondColor, style = MaterialTheme.typography.labelSmall)
+                    if (r.cond) Text("★ 조건검색 포착", fontWeight = FontWeight.Bold, color = CondColor, style = MaterialTheme.typography.labelSmall)
                 }
             }
             Spacer(Modifier.height(8.dp))

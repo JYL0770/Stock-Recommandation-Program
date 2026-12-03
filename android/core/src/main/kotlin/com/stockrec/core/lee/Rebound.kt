@@ -135,11 +135,19 @@ class LeeResult(
     /** 기준 6종목(기아·LG전자·엑스게이트·주성엔지니어링·두산에너빌리티·미래에셋증권)과 닮은 정도 0~100 */
     val score: Double = 0.0,
     val scoreParts: List<Pair<String, Double>> = emptyList(),
-    /** 조건검색 B~H (국내만, 해외는 빈 목록) */
-    val cond: List<LeeCheck> = emptyList(),
+    /** 조건검색 A~H 판정 (국내만, 해외는 null) */
+    val condEval: ConditionSearch.Eval? = null,
 ) {
-    /** 조건검색 B and C and D and (E or F) and G and H 충족 */
-    val condOk get() = ConditionSearch.ok(cond)
+    /** 조건검색 A~H 항목 (해외는 빈 목록) */
+    val cond: List<LeeCheck> get() = condEval?.checks ?: emptyList()
+    /** 조건검색식 (기본 A and B and C and D and (E or F) and G and H) 충족 */
+    val condOk get() = condEval?.matched == true
+
+    /** 조건식 설정이 바뀌었을 때 같은 시세로 다시 판정 */
+    fun withCond(p: ConditionSearch.Params): LeeResult =
+        if (condEval == null || condEval.params == p) this
+        else LeeResult(info, ind, t, grade, setup, signals, sellSetup, sellSignals, peak, peakIdx, trough, troughIdx, score, scoreParts,
+            ConditionSearch.evaluate(condEval.snap, p))
 
     val bars get() = ind.bars
     val close get() = ind.close[t]
@@ -191,7 +199,10 @@ object Rebound {
         if (x.isNaN()) 0.0 else minOf((x - z0) / (a - z0), (z1 - x) / (z1 - b)).coerceIn(0.0, 1.0)
 
     /** 종목 일봉 판정. t: 판정 시점 (기본 마지막 봉) */
-    fun evaluate(s: StockSeries, p: LeeParams = LeeParams(), t0: Int? = null, investor: List<InvestorDay>? = null): LeeResult? {
+    fun evaluate(
+        s: StockSeries, p: LeeParams = LeeParams(), t0: Int? = null, investor: List<InvestorDay>? = null,
+        cp: ConditionSearch.Params = ConditionSearch.Params(),
+    ): LeeResult? {
         val bars = s.bars.sortedBy { it.date }
         if (bars.size < 60) return null
         val ind = LeeIndicators(bars)
@@ -279,7 +290,8 @@ object Rebound {
             sellSetup.all { it.ok } && nSell >= 3 -> LeeGrade.SELL
             else -> LeeGrade.HOLD
         }
-        val cond = if (isKr(s.info.market) && t >= 20) ConditionSearch.checks(bars, t, investor) else emptyList()
+        val cond = if (isKr(s.info.market) && t >= 20)
+            ConditionSearch.evaluate(ConditionSearch.snap(s.info.ticker, s.info.name, s.info.market, bars, t, investor), cp) else null
         return LeeResult(s.info, ind, t, grade, setup, signals, sellSetup, sellSignals, peak, pk, trough, tr, score, parts, cond)
     }
 

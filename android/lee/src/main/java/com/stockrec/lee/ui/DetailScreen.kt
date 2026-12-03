@@ -29,6 +29,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.remember
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.sp
+import com.stockrec.core.lee.ConditionSearch
 import com.stockrec.core.lee.LeeCheck
 import com.stockrec.core.lee.LeeResult
 import java.time.format.DateTimeFormatter
@@ -42,7 +50,7 @@ private val CciSig = Color(0xFF8E44AD)
 /** 종목 상세: 캔들 + 20·60·200일선 + 스토캐스틱 매수 신호, 스토캐스틱 오실레이터 / MACD 오실레이터 / CCI */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun DetailScreen(r: LeeResult, contentPadding: PaddingValues) {
+fun DetailScreen(r: LeeResult, contentPadding: PaddingValues, header: @Composable () -> Unit = {}) {
     var period by rememberSaveable { mutableIntStateOf(90) }
     val ind = r.ind
     val n = r.t + 1
@@ -60,10 +68,13 @@ fun DetailScreen(r: LeeResult, contentPadding: PaddingValues) {
         }
     }
     val prev = if (r.t >= 1) ind.close[r.t - 1] else Double.NaN
+    val ce = r.condEval
+    val disp = remember(r) { ConditionSearch.disparitySeries(r.bars) }
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(contentPadding).padding(horizontal = 16.dp, vertical = 8.dp)
     ) {
+        header()
         Text("${r.info.ticker} · $m", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Row(verticalAlignment = Alignment.Bottom) {
             Text(fmtPrice(r.close, m), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
@@ -80,8 +91,12 @@ fun DetailScreen(r: LeeResult, contentPadding: PaddingValues) {
             Text("상승 전환 신호 ${r.nSignals}/${r.signals.size} · 유사도 ${r.score.toInt()}점", style = MaterialTheme.typography.bodyMedium)
         }
         Text(r.reason(), style = MaterialTheme.typography.bodySmall, color = gradeColor(r.grade), modifier = Modifier.padding(vertical = 6.dp))
-        if (r.condOk) Text("★ 조건검색 충족 (이격도 95 상향돌파 + 수급 + 거래대금·거래량)", color = CondColor, fontWeight = FontWeight.Bold,
-            style = MaterialTheme.typography.bodySmall)
+        if (ce != null) {
+            Text(if (ce.matched) "★ 조건검색 포착 (${ce.params.formula()})" else if (ce.onlyAFailed) "조건검색: A 하나만 초과 탈락" else "조건검색 미충족",
+                color = if (ce.matched) CondColor else if (ce.onlyAFailed) WarnColor else MaterialTheme.colorScheme.onSurfaceVariant,
+                fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodySmall)
+            OxStrip(ce, Modifier.padding(vertical = 6.dp))
+        }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             LabeledValue("고점 ${r.bars[r.peakIdx].date.toString().substring(5)}", fmtPrice(r.peak, m))
             LabeledValue("바닥 ${r.bars[r.troughIdx].date.toString().substring(5)}", fmtPrice(r.trough, m))
@@ -105,6 +120,24 @@ fun DetailScreen(r: LeeResult, contentPadding: PaddingValues) {
             xLabels = xl,
             priceFmt = { fmtPrice(it, m) },
         )
+        if (ce != null) {
+            val cross = ce.params.cCross
+            Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("이격도(20) · 기준선 ${fmtNum(cross, 1)}" + if (ce.params.on("A") && ce.params.aMax != cross) " · A 상한 ${fmtNum(ce.params.aMax, 1)}" else "",
+                    style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                Text("${fmtNum(ce.snap.d1, 2)} → ${fmtNum(ce.snap.d0, 2)}", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold,
+                    color = if (ce.ok("C")) UpColor else MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            val ds = sl(disp)
+            val dots = (1 until ds.size).filter { ConditionSearch.r2(ds[it - 1]) < cross && ConditionSearch.r2(ds[it]) >= cross }.map { it to UpColor }
+            LinePanel(
+                listOf(Series(ds, DispColor, 1.6f)), Modifier.fillMaxWidth().height(90.dp),
+                hLines = listOf(cross) + (if (ce.params.on("A") && ce.params.aMax != cross) listOf(ce.params.aMax) else emptyList()),
+                fmt = { fmtNum(it, 1) }, dots = dots,
+            )
+            Text("● 기준선 ${fmtNum(cross, 1)} 상향돌파 지점 (조건 C) · 이격도 = 종가 ÷ 20일선 × 100", style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
         PanelTitle("스토캐스틱 오실레이터 (12,26,9)", r.signals.getOrNull(0))
         HistChart(sl(ind.stochOsc), Modifier.fillMaxWidth().height(60.dp))
         PanelTitle("MACD 오실레이터 (12,26,9)", r.signals.getOrNull(1))
@@ -115,6 +148,8 @@ fun DetailScreen(r: LeeResult, contentPadding: PaddingValues) {
             Modifier.fillMaxWidth().height(80.dp), hLines = listOf(-100.0, 0.0, 100.0),
         )
 
+        if (ce != null) SupplyCard(ce, Modifier.padding(top = 12.dp))
+
         SectionTitle("조건 상세")
         CheckCard("① 급락 후 반등 초입 (모두 충족해야 함)", r.setup)
         Spacer(Modifier.height(8.dp))
@@ -123,7 +158,8 @@ fun DetailScreen(r: LeeResult, contentPadding: PaddingValues) {
         ScoreCard(r)
         if (r.cond.isNotEmpty()) {
             Spacer(Modifier.height(8.dp))
-            CheckCard("④ 조건검색 ${if (r.condOk) "★ 충족" else "미충족"} — ${com.stockrec.core.lee.ConditionSearch.FORMULA}", r.cond)
+            CheckCard("④ 조건검색 ${if (r.condOk) "★ 포착" else "미충족"} — ${ce!!.params.formula()}",
+                r.cond.map { c -> if (ce.params.on(c.key)) c else c.copy(label = c.label + " (꺼짐)", ok = true, detail = "조건식에서 제외 · " + c.detail) })
         }
         if (r.grade.isSell) {
             Spacer(Modifier.height(8.dp))
@@ -190,6 +226,79 @@ private fun CheckCard(title: String, checks: List<LeeCheck>) {
                     }
                 }
                 if (i < checks.size - 1) HorizontalDivider()
+            }
+        }
+    }
+}
+
+private val DispColor = Color(0xFFD97706)
+
+/** A~H 충족 여부 한 줄 (꺼진 조건은 OFF) */
+@Composable
+fun OxStrip(e: ConditionSearch.Eval, modifier: Modifier = Modifier) {
+    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+        for (k in ConditionSearch.KEYS) {
+            val on = e.params.on(k)
+            val ok = e.ok(k)
+            val (bg, fg) = when {
+                !on -> MaterialTheme.colorScheme.surfaceVariant to MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                ok -> OkGreen.copy(alpha = 0.14f) to OkGreen
+                else -> MaterialTheme.colorScheme.error.copy(alpha = 0.12f) to MaterialTheme.colorScheme.error
+            }
+            Box(Modifier.weight(1f).clip(RoundedCornerShape(5.dp)).background(bg).padding(vertical = 3.dp), contentAlignment = Alignment.Center) {
+                Text("$k:${if (!on) "-" else if (ok) "O" else "X"}", color = fg, fontWeight = FontWeight.Bold, fontSize = 11.sp, maxLines = 1)
+            }
+        }
+    }
+}
+
+/** 최근 10영업일 외국인·기관 순매수 O/X 칸 (E or F) + 거래대금(G)·거래량(H) */
+@Composable
+fun SupplyCard(e: ConditionSearch.Eval, modifier: Modifier = Modifier) {
+    val s = e.snap
+    val p = e.params
+    Card(modifier.fillMaxWidth()) {
+        Column(Modifier.padding(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("최근 10영업일 수급 (E or F)", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                val ok = e.ok("E") || e.ok("F")
+                Text(if (s.foreign == null) "수급 데이터 없음" else if (ok) "수급 충족" else "수급 미달", style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold, color = if (ok) OkGreen else MaterialTheme.colorScheme.error)
+            }
+            SupplyRow("외국인 순매수 (E)", s.foreign, s.flowDates, p.eDays, UpColor)
+            SupplyRow("기관 순매수 (F)", s.organ, s.flowDates, p.fDays, DownColor)
+            HorizontalDivider(Modifier.padding(vertical = 8.dp))
+            Row(Modifier.fillMaxWidth()) {
+                LabeledValue("거래대금 (G)", "${fmtNum(s.amount / 100, 0)}억", if (e.ok("G")) OkGreen else MaterialTheme.colorScheme.error, Modifier.weight(1f))
+                LabeledValue("거래량 (H)", "${fmtNum(s.volume / 10000, 0)}만주", if (e.ok("H")) OkGreen else MaterialTheme.colorScheme.error, Modifier.weight(1f))
+            }
+            Text("기준: 거래대금 ${fmtNum(p.gMin / 100, 0)}억 ~ 1조원 · 거래량 ${fmtNum(p.hMin / 10000, 0)}만주 이상",
+                style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
+private fun SupplyRow(title: String, flags: List<Boolean>?, dates: List<String>, need: Int, color: Color) {
+    Column(Modifier.padding(top = 8.dp)) {
+        Row {
+            Text(title, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            Text("${flags?.count { it } ?: 0}일 / ${flags?.size ?: 10}일 (기준 ${need}일↑)", style = MaterialTheme.typography.bodySmall,
+                fontWeight = FontWeight.Bold, color = color)
+        }
+        Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+            val cells = flags ?: List(10) { false }
+            cells.forEachIndexed { i, f ->
+                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Box(Modifier.fillMaxWidth().height(20.dp).clip(RoundedCornerShape(4.dp))
+                        .background(if (f) color else MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
+                        Text(if (flags == null) "" else if (f) "O" else "X", color = if (f) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    }
+                    dates.getOrNull(i)?.let { d ->
+                        Text(d.takeLast(2), fontSize = 8.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+                    }
+                }
             }
         }
     }
