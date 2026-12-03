@@ -64,7 +64,7 @@ import java.util.Date
 import java.util.Locale
 
 /** 조건검색 하위 탭 */
-enum class CondSub(val label: String) { FORMULA("조건식 A~H"), LIST("포착종목"), CHART("종목차트") }
+enum class CondSub(val label: String) { FORMULA("조건식"), LIST("포착종목"), CHART("종목차트") }
 
 private val Amber = Color(0xFFB26A00)
 private val AmberBg = Color(0xFFFFF4DC)
