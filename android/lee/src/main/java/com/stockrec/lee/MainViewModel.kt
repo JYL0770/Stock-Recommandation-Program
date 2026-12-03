@@ -196,7 +196,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val cp = _state.value.settings.cond
             // 국내: 조건검색 감시 대상(거래 활발)만 외국인·기관 수급을 병렬로 받음
             if (region == Region.KR && _state.value.settings.source == DataSource.LIVE) {
-                val need = list.filter { it.info.ticker !in investorCache && ConditionSearch.watch(it.bars.sortedBy { b -> b.date }) }
+                val need = list.filter { !investorCache.containsKey(it.info.ticker) && ConditionSearch.watch(it.bars.sortedBy { b -> b.date }) }
                 if (need.isNotEmpty()) {
                     _state.update { it.copy(condProgress = "수급(외국인·기관) 받는 중 0/${need.size}") }
                     val done = java.util.concurrent.atomic.AtomicInteger()
