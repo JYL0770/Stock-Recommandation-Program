@@ -110,6 +110,9 @@ object LeeScan {
     ): LeeScanSummary {
         val pool = Executors.newFixedThreadPool(threads)
         val done = AtomicInteger()
+        val nWatch = AtomicInteger()
+        val nInvFail = AtomicInteger()
+        val invErr = java.util.concurrent.atomic.AtomicReference<String?>(null)
         val futures = universe.map { info ->
             pool.submit<LeeResult?> {
                 val r = runCatching {
@@ -119,8 +122,21 @@ object LeeScan {
                         s.info.market == "US" -> StockSeries(s.info.copy(market = info.market), s.bars)
                         else -> s
                     }
-                    val inv = if (investor != null && ConditionSearch.watch(merged.bars.sortedBy { it.date }))
-                        runCatching { investor(info.ticker) }.getOrNull() else null
+                    val watch = investor != null && ConditionSearch.watch(merged.bars.sortedBy { it.date })
+                    if (watch) nWatch.incrementAndGet()
+                    // 수급: 일시적 실패·빈 응답이면 잠깐 쉬었다가 최대 4번
+                    val inv = if (watch) {
+                        var got: List<com.stockrec.core.InvestorDay>? = null
+                        for (attempt in 0 until 4) {
+                            val r = runCatching { investor!!(info.ticker) }
+                            r.exceptionOrNull()?.let { e -> if (invErr.compareAndSet(null, e.message ?: e.toString())) log("수급 실패 예: ${info.ticker} $e") }
+                            got = r.getOrNull()?.takeIf { it.isNotEmpty() }
+                            if (got != null) break
+                            Thread.sleep(400L * (attempt + 1) * (attempt + 1))
+                        }
+                        if (got == null) nInvFail.incrementAndGet()
+                        got
+                    } else null
                     Rebound.evaluate(merged, investor = inv)
                 }.getOrNull()
                 val n = done.incrementAndGet()
@@ -150,6 +166,8 @@ object LeeScan {
                 "watch" to ok.count { it.grade == LeeGrade.WATCH },
                 "cond" to ok.count { it.condOk },
                 "condWatch" to ok.count { it.condEval?.snap?.foreign != null },
+                "condWatchCand" to nWatch.get(),
+                "condFlowFail" to nInvFail.get(),
                 "condC" to ok.count { r -> r.condEval?.ok("C") == true },
                 "condNoA" to ok.count { r -> r.condEval?.let { e -> ConditionSearch.evaluate(e.snap, e.params.toggle("A")).matched } == true },
             ),
