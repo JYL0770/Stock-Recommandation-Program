@@ -59,7 +59,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         // 자동 스크린샷(CI)용 실행 옵션: --es region us --ez demo true --es tab my|cond --es my KR:000270 --es open FIRST|000270
-        //   --es csub formula|list|all|chart --es cond "BCDEFGH;95;95;5;5;50000;1000000"
+        //   --es csub formula|list|all|chart --es cond "BCDEFGH:95:95:5:5:50000:1000000"
         val ex = intent?.extras
         if (savedInstanceState == null) {
             ex?.getString("region")?.let { r ->

@@ -26,8 +26,8 @@ launch --es region kr --es open FIRST;                  shot 02_kr_detail 15
 swipe; shot 02b_kr_detail_scrolled 2
 
 # 1-1) 조건검색 A~H (원본 조건식 → A 해제)
-DEF='ABCDEFGH;95.0;95.0;5;5;50000.0;1000000.0'
-NOA='BCDEFGH;95.0;95.0;5;5;50000.0;1000000.0'
+DEF='ABCDEFGH:95.0:95.0:5:5:50000.0:1000000.0'
+NOA='BCDEFGH:95.0:95.0:5:5:50000.0:1000000.0'
 launch --es region kr --es tab cond --es cond "$DEF";             shot 10a_cond_formula 20
 swipe; shot 10b_cond_formula_scrolled 2
 launch --es region kr --es tab cond --es csub list --es cond "$DEF"; shot 11a_cond_list 15

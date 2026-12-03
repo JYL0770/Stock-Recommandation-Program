@@ -46,6 +46,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -61,7 +64,7 @@ import java.util.Date
 import java.util.Locale
 
 /** 조건검색 하위 탭 */
-enum class CondSub(val label: String) { FORMULA("1. 조건식 (A~H)"), LIST("2. 포착종목"), CHART("3. 종목차트") }
+enum class CondSub(val label: String) { FORMULA("조건식 A~H"), LIST("포착종목"), CHART("종목차트") }
 
 private val Amber = Color(0xFFB26A00)
 private val AmberBg = Color(0xFFFFF4DC)
@@ -103,13 +106,13 @@ fun ConditionScreen(
         TabRow(selectedTabIndex = sub.ordinal) {
             for (t in CondSub.entries) {
                 Tab(selected = sub == t, onClick = { onSub(t) }, text = {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(t.label, maxLines = 1, fontSize = 13.sp, fontWeight = if (sub == t) FontWeight.Bold else FontWeight.Normal)
-                        if (t == CondSub.LIST) {
-                            Spacer(Modifier.width(4.dp))
-                            CountBadge(matched.size)
-                        }
-                    }
+                    Text(
+                        buildAnnotatedString {
+                            append("${t.ordinal + 1}. ${t.label}")
+                            if (t == CondSub.LIST) withStyle(SpanStyle(color = UpColor, fontWeight = FontWeight.Bold)) { append(" ${matched.size}") }
+                        },
+                        maxLines = 1, softWrap = false, fontSize = 13.sp, fontWeight = if (sub == t) FontWeight.Bold else FontWeight.Normal,
+                    )
                 })
             }
         }
@@ -125,12 +128,6 @@ fun ConditionScreen(
     }
 }
 
-@Composable
-private fun CountBadge(n: Int) {
-    Box(Modifier.clip(RoundedCornerShape(50)).background(UpColor).padding(horizontal = 6.dp, vertical = 1.dp)) {
-        Text("$n", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-    }
-}
 
 // ------------------------------------------------------------------ 1. 조건식
 private data class CondMeta(val title: String, val desc: String, val paramLabel: String? = null, val value: String = "", val tag: String? = null)
@@ -225,16 +222,18 @@ private fun ConflictBanner(p: ConditionSearch.Params, onCond: ((ConditionSearch.
             }
             Text(
                 "조건 A(이격도 ≤ ${fmtNum(p.aMax, 1)})와 조건 C(${fmtNum(p.cCross, 1)} 상향돌파)가 AND로 결합되어 있습니다. " +
-                    "${fmtNum(p.cCross, 1)}를 상향돌파하면서 동시에 ${fmtNum(p.aMax, 1)} 이하이려면 이격도가 정확히 " +
-                    "${fmtNum(p.cCross, 2)}~${fmtNum(p.aMax, 2)}에 안착한 극소수 종목만 포착됩니다.",
+                    "${fmtNum(p.cCross, 1)}를 상향돌파하면서 동시에 ${fmtNum(p.aMax, 1)} 이하이려면 이격도가 " +
+                    (if (p.aMax == p.cCross) "정확히 ${fmtNum(p.cCross, 2)}" else "${fmtNum(p.cCross, 2)}~${fmtNum(p.aMax, 2)}") +
+                    "에 안착한 극소수 종목만 포착됩니다.",
                 style = MaterialTheme.typography.bodySmall, color = Color(0xFF7A4A00), modifier = Modifier.padding(top = 4.dp),
             )
             Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { onCond { it.copy(enabled = it.enabled - "A") } }, modifier = Modifier.weight(1f)) {
+                OutlinedButton(onClick = { onCond { it.copy(enabled = it.enabled - "A") } }, modifier = Modifier.weight(1f),
+                    contentPadding = PaddingValues(horizontal = 6.dp)) {
                     Text("조건 A 해제하기", fontSize = 12.sp, color = Color(0xFF7A4A00), fontWeight = FontWeight.Bold)
                 }
                 Button(onClick = { onCond { it.copy(enabled = it.enabled + "A", aMax = 96.0) } }, modifier = Modifier.weight(1f),
-                    colors = ButtonDefaults.buttonColors(containerColor = Amber)) {
+                    colors = ButtonDefaults.buttonColors(containerColor = Amber), contentPadding = PaddingValues(horizontal = 6.dp)) {
                     Text("A 상한 96.0 완화", fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 }
             }
@@ -367,10 +366,13 @@ private fun ListTab(
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(top = 6.dp),
                         )
-                        Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            if (!showAll) OutlinedButton(onClick = { onShowAll(true) }) { Text("전체 O/X 진단표 보기", fontSize = 12.sp) }
-                            if (p.acConflict) Button(onClick = { onCond { it.copy(enabled = it.enabled + "A", aMax = 96.0) } }) {
-                                Text("조건 A 상한 96.0 완화", fontSize = 12.sp)
+                        Column(Modifier.padding(top = 12.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            if (!showAll) OutlinedButton(onClick = { onShowAll(true) }, Modifier.fillMaxWidth()) { Text("전체 O/X 진단표 보기") }
+                            if (p.acConflict) Button(onClick = { onCond { it.copy(enabled = it.enabled + "A", aMax = 96.0) } }, Modifier.fillMaxWidth()) {
+                                Text("조건 A 상한 96.0 완화")
+                            }
+                            if (p.on("A")) OutlinedButton(onClick = { onCond { it.copy(enabled = it.enabled - "A") } }, Modifier.fillMaxWidth()) {
+                                Text("조건 A 해제하기")
                             }
                         }
                     }
@@ -398,6 +400,7 @@ private fun summary(p: ConditionSearch.Params): String {
     return s.joinToString(" · ").ifEmpty { "전체 조건 해제됨" }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun EvalCard(e: ConditionSearch.Eval, onClick: () -> Unit) {
     val s = e.snap
@@ -415,27 +418,26 @@ private fun EvalCard(e: ConditionSearch.Eval, onClick: () -> Unit) {
                 Column(Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(s.name, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                        Spacer(Modifier.width(4.dp))
-                        Text(s.ticker, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Spacer(Modifier.width(4.dp))
+                        Spacer(Modifier.width(6.dp))
                         when {
                             e.matched -> Tag("포착성공", Color.White, UpColor)
                             e.onlyAFailed -> Tag("A만 초과탈락", Color(0xFF7A4A00), AmberBg)
                             else -> Tag("미충족", MaterialTheme.colorScheme.onSurfaceVariant, MaterialTheme.colorScheme.surfaceVariant)
                         }
                     }
-                    Row(Modifier.padding(top = 5.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Tag("이격(20) ${fmtNum(s.d1, 1)}→${fmtNum(s.d0, 2)}", if (e.ok("C")) UpColor else MaterialTheme.colorScheme.onSurface,
-                            if (e.ok("C")) UpColor.copy(alpha = 0.1f) else MaterialTheme.colorScheme.surfaceVariant, bold = false)
-                        Tag(if (s.foreign == null) "수급 없음" else "외인 ${s.foreignDays}일 · 기관 ${s.organDays}일", MaterialTheme.colorScheme.onSurface,
-                            MaterialTheme.colorScheme.surfaceVariant, bold = false)
-                    }
+                    Text("${s.ticker} · ${s.market}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Column(horizontalAlignment = Alignment.End) {
                     Text(fmtPrice(s.close, s.market), fontWeight = FontWeight.Bold, color = pc)
                     Text("${if (up) "▲" else if (down) "▼" else "-"} ${n0.format(kotlin.math.abs(s.change))} (${fmtPct(s.changeRate, 2)})",
                         style = MaterialTheme.typography.labelSmall, color = pc, fontWeight = FontWeight.SemiBold)
                 }
+            }
+            FlowRow(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Tag("이격(20) ${fmtNum(s.d1, 2)} → ${fmtNum(s.d0, 2)}", if (e.ok("C")) UpColor else MaterialTheme.colorScheme.onSurface,
+                    if (e.ok("C")) UpColor.copy(alpha = 0.1f) else MaterialTheme.colorScheme.surfaceVariant, bold = false)
+                Tag(if (s.foreign == null) "수급 없음" else "외인 ${s.foreignDays}일 · 기관 ${s.organDays}일", MaterialTheme.colorScheme.onSurface,
+                    MaterialTheme.colorScheme.surfaceVariant, bold = false)
             }
             Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("대금 ${n0.format(s.amount / 100)}억", style = MaterialTheme.typography.labelSmall, modifier = Modifier.weight(1f))

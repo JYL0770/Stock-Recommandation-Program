@@ -61,7 +61,7 @@ object ConditionSearch {
                 "G" to 10_000.0..500_000.0, "H" to 200_000.0..5_000_000.0)
 
             fun decode(s: String?): Params {
-                val p = s?.split(';') ?: return Params()
+                val p = s?.split(';', ':') ?: return Params()
                 if (p.size < 7) return Params()
                 val d = Params()
                 return runCatching {
