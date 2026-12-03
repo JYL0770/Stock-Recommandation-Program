@@ -38,10 +38,12 @@ data class Pick(
     val info: StockInfo, val close: Double, val grade: LeeGrade, val score: Double, val nSignals: Int,
     val drop: Double, val rebound: Double, val troughDate: String, val daysFromTrough: Int? = null,
     val result: LeeResult? = null,
+    /** 조건검색 B and C and D and (E or F) and G and H 충족 (국내) */
+    val cond: Boolean = false,
 ) {
     companion object {
         fun of(r: LeeResult) = Pick(r.info, r.close, r.grade, r.score, r.nSignals, r.drop, r.rebound,
-            r.bars[r.troughIdx].date.toString(), r.daysFromTrough, r)
+            r.bars[r.troughIdx].date.toString(), r.daysFromTrough, r, r.condOk)
     }
 }
 
@@ -83,6 +85,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private var series: List<StockSeries> = emptyList()
     private var mySeries: Map<String, StockSeries> = emptyMap()
+    /** 국내 종목 외국인·기관 순매수 (조건검색 E·F) */
+    private val investorCache = java.util.concurrent.ConcurrentHashMap<String, List<com.stockrec.core.InvestorDay>>()
     private var loadedKey: String? = null
     private var loadJob: Job? = null
     private var computeJob: Job? = null
@@ -110,7 +114,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 runCatching {
                     val s = repo.fetchOne(region, ticker)
                     val info = if (region == Region.KR) pick.info else s.info.copy(market = pick.info.market)
-                    Rebound.evaluate(StockSeries(info, s.bars), params) ?: throw IllegalStateException("시세가 너무 짧습니다")
+                    Rebound.evaluate(StockSeries(info, s.bars), params, investor = repo.fetchInvestor(region, ticker))
+                        ?: throw IllegalStateException("시세가 너무 짧습니다")
                 }
             }
             _state.update { st ->
@@ -124,6 +129,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     // ------------------------------------------------------------ 데이터
     fun reload(force: Boolean) {
+        if (force) investorCache.clear()
         loadJob?.cancel()
         computeJob?.cancel()
         val s = _state.value.settings
@@ -163,14 +169,24 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val list = series
         _state.update { it.copy(computing = true) }
         computeJob = viewModelScope.launch {
-            val results = withContext(Dispatchers.Default) { Rebound.sort(list.mapNotNull { runCatching { Rebound.evaluate(it, params) }.getOrNull() }) }
+            val region = _state.value.loadedRegion ?: _state.value.settings.region
+            val results = withContext(Dispatchers.Default) {
+                Rebound.sort(list.mapNotNull { s ->
+                    runCatching {
+                        // 국내: 가격 조건(B·C·D·G·H)을 통과한 종목만 외국인·기관 수급을 받아 조건검색 판정
+                        val inv = if (region == Region.KR && com.stockrec.core.lee.ConditionSearch.pricePass(s.bars.sortedBy { it.date }))
+                            withContext(Dispatchers.IO) { investorCache.getOrPut(s.info.ticker) { repo.fetchInvestor(region, s.info.ticker) ?: emptyList() } } else null
+                        Rebound.evaluate(s, params, investor = inv)
+                    }.getOrNull()
+                })
+            }
             val mine = results.map { it.info.ticker }.toSet()
             val server = _state.value.scan?.candidates.orEmpty().filter { it.ticker !in mine }.mapNotNull { c ->
                 val g = runCatching { LeeGrade.valueOf(c.grade) }.getOrNull() ?: return@mapNotNull null
-                Pick(StockInfo(c.ticker, c.name, c.market), c.close, g, c.score, c.nSignals, c.drop, c.rebound, c.troughDate)
+                Pick(StockInfo(c.ticker, c.name, c.market), c.close, g, c.score, c.nSignals, c.drop, c.rebound, c.troughDate, cond = c.cond)
             }
-            val picks = (results.map(Pick::of) + server)
-                .sortedWith(compareBy<Pick>({ it.grade.rank }, { -it.score }, { -it.nSignals }, { -it.drop }))
+            val picks = (results.map(Pick::of).filter { it.grade != LeeGrade.HOLD || it.cond } + server)
+                .sortedWith(compareBy<Pick>({ it.grade.rank }, { if (it.cond) 0 else 1 }, { -it.score }, { -it.nSignals }, { -it.drop }))
             _state.update { it.copy(results = results, picks = picks, computing = false, details = emptyMap()) }
         }
     }
@@ -256,7 +272,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                             }
                             StockSeries(info, s.bars).also { mySeries = mySeries + (t.key to it) }
                         }
-                        Rebound.evaluate(series, params) ?: throw IllegalStateException("시세가 너무 짧습니다 (${series.bars.size}일)")
+                        val inv = investorCache[t.info.ticker].takeIf { !refetch }
+                            ?: repo.fetchInvestor(t.region, t.info.ticker)?.also { investorCache[t.info.ticker] = it }
+                        Rebound.evaluate(series, params, investor = inv) ?: throw IllegalStateException("시세가 너무 짧습니다 (${series.bars.size}일)")
                     }
                 }
                 _state.update { st ->

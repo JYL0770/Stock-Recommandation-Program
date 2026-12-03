@@ -2,6 +2,7 @@ package com.stockrec.core.lee
 
 import com.stockrec.core.Bar
 import com.stockrec.core.Indicators
+import com.stockrec.core.InvestorDay
 import com.stockrec.core.StockInfo
 import com.stockrec.core.StockSeries
 import kotlin.math.abs
@@ -134,7 +135,12 @@ class LeeResult(
     /** 기준 6종목(기아·LG전자·엑스게이트·주성엔지니어링·두산에너빌리티·미래에셋증권)과 닮은 정도 0~100 */
     val score: Double = 0.0,
     val scoreParts: List<Pair<String, Double>> = emptyList(),
+    /** 조건검색 B~H (국내만, 해외는 빈 목록) */
+    val cond: List<LeeCheck> = emptyList(),
 ) {
+    /** 조건검색 B and C and D and (E or F) and G and H 충족 */
+    val condOk get() = ConditionSearch.ok(cond)
+
     val bars get() = ind.bars
     val close get() = ind.close[t]
     val date get() = bars[t].date
@@ -168,8 +174,13 @@ class LeeResult(
 }
 
 object Rebound {
-    /** 등급 → 유사도 → 신호 수 → 하락폭 */
-    fun sort(list: List<LeeResult>) = list.sortedWith(compareBy<LeeResult>({ it.grade.rank }, { -it.score }, { -it.nSignals }, { -it.drop }))
+    /** 등급 → 조건검색 충족 → 유사도 → 신호 수 → 하락폭 */
+    fun sort(list: List<LeeResult>) = list.sortedWith(
+        compareBy<LeeResult>({ it.grade.rank }, { if (it.condOk) 0 else 1 }, { -it.score }, { -it.nSignals }, { -it.drop }))
+
+    private val US_MARKETS = setOf("NYSE", "NASDAQ", "OTC", "US", "AMEX")
+    /** 국내 종목인지 (조건검색은 국내 수급 데이터가 있어야 함) */
+    fun isKr(market: String) = market !in US_MARKETS
 
     /** 강 매수·매수에 필요한 최소 유사도 */
     const val STRONG_SCORE = 85.0
@@ -180,7 +191,7 @@ object Rebound {
         if (x.isNaN()) 0.0 else minOf((x - z0) / (a - z0), (z1 - x) / (z1 - b)).coerceIn(0.0, 1.0)
 
     /** 종목 일봉 판정. t: 판정 시점 (기본 마지막 봉) */
-    fun evaluate(s: StockSeries, p: LeeParams = LeeParams(), t0: Int? = null): LeeResult? {
+    fun evaluate(s: StockSeries, p: LeeParams = LeeParams(), t0: Int? = null, investor: List<InvestorDay>? = null): LeeResult? {
         val bars = s.bars.sortedBy { it.date }
         if (bars.size < 60) return null
         val ind = LeeIndicators(bars)
@@ -268,7 +279,8 @@ object Rebound {
             sellSetup.all { it.ok } && nSell >= 3 -> LeeGrade.SELL
             else -> LeeGrade.HOLD
         }
-        return LeeResult(s.info, ind, t, grade, setup, signals, sellSetup, sellSignals, peak, pk, trough, tr, score, parts)
+        val cond = if (isKr(s.info.market) && t >= 20) ConditionSearch.checks(bars, t, investor) else emptyList()
+        return LeeResult(s.info, ind, t, grade, setup, signals, sellSetup, sellSignals, peak, pk, trough, tr, score, parts, cond)
     }
 
     private fun pct(x: Double) = LeeResult.pct(x)

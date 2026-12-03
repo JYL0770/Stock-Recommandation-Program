@@ -134,6 +134,10 @@ class LeeRepository(context: Context) {
         return if (r == Region.KR) Universe.DEFAULT else (Universe.US_LARGE + Universe.US_OTC).map { StockInfo(it, it, "US") }
     }
 
+    /** 국내 종목 외국인·기관 순매수 (최근 10일, 조건검색 E·F 용). 해외는 null */
+    fun fetchInvestor(r: Region, ticker: String): List<com.stockrec.core.InvestorDay>? =
+        if (r == Region.KR) runCatching { naver.fetchInvestorTrend(ticker, 10) }.getOrNull() else null
+
     /** 한 종목 일봉 (국내: 네이버 / 해외: Yahoo) */
     fun fetchOne(r: Region, ticker: String): StockSeries =
         if (r == Region.KR) naver.fetchDaily(ticker, KR_HISTORY_DAYS) else yahoo.fetchDaily(ticker, US_HISTORY_DAYS)

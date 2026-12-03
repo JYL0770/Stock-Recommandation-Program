@@ -32,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.stockrec.core.lee.ConditionSearch
 import com.stockrec.core.lee.LeeGrade
 import com.stockrec.lee.DataSource
 import com.stockrec.lee.Pick
@@ -42,6 +43,7 @@ import java.util.Date
 import java.util.Locale
 
 private val TABS = listOf(LeeGrade.STRONG_BUY, LeeGrade.BUY, LeeGrade.WATCH)
+private const val COND = "COND"
 
 /** 추천 탭: 급락 후 바닥 반등 초입 종목 */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -54,9 +56,13 @@ fun RecommendScreen(
     onUseDemo: () -> Unit,
     contentPadding: PaddingValues,
 ) {
-    var tab by rememberSaveable { mutableStateOf(LeeGrade.STRONG_BUY) }
+    // 탭: 강 매수 / 매수 / 관심 / 조건검색 (COND)
+    var tabKey by rememberSaveable { mutableStateOf(LeeGrade.STRONG_BUY.name) }
+    val condTab = tabKey == COND
+    val tab = if (condTab) LeeGrade.HOLD else LeeGrade.valueOf(tabKey)
     val byGrade = state.picks.groupBy { it.grade }
-    val list = byGrade[tab].orEmpty()
+    val condList = state.picks.filter { it.cond }
+    val list = if (condTab) condList else byGrade[tab].orEmpty()
     val region = state.settings.region
     val p = state.settings
 
@@ -90,7 +96,10 @@ fun RecommendScreen(
         item {
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 for (g in TABS) {
-                    FilterChip(selected = tab == g, onClick = { tab = g }, label = { Text("${g.label} ${byGrade[g]?.size ?: 0}") })
+                    FilterChip(selected = !condTab && tab == g, onClick = { tabKey = g.name }, label = { Text("${g.label} ${byGrade[g]?.size ?: 0}") })
+                }
+                if (region == Region.KR) {
+                    FilterChip(selected = condTab, onClick = { tabKey = COND }, label = { Text("★ 조건검색 ${condList.size}") })
                 }
             }
         }
@@ -99,7 +108,7 @@ fun RecommendScreen(
             item {
                 Card(Modifier.fillMaxWidth()) {
                     Text(
-                        when (tab) {
+                        if (condTab) "오늘은 조건검색(${ConditionSearch.FORMULA})을 모두 만족하는 종목이 없습니다." else when (tab) {
                             LeeGrade.STRONG_BUY -> "오늘은 강 매수(4개 신호 모두 충족) 종목이 없습니다. 매수·관심 탭을 확인해 보세요."
                             LeeGrade.BUY -> "매수(신호 3개) 종목이 없습니다."
                             else -> if (state.scan != null) "관심 종목(반등 초입이지만 신호·유사도 부족)은 전체 스캔에서 개수만 집계합니다 " +
@@ -112,6 +121,14 @@ fun RecommendScreen(
             }
         }
 
+        if (condTab) {
+            item {
+                Text("조건검색: ${ConditionSearch.FORMULA}\n" +
+                    "B 이격도(20) 상승 · C 이격도(20) 95 상향돌파 · D 종가 1,000원 이상 · E 외국인 10일 중 5일 순매수 · " +
+                    "F 기관 10일 중 5일 순매수 · G 거래대금 500억~1조원 · H 거래량 100만주 이상",
+                    style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
         items(list, key = { it.info.ticker }) { r -> PickCard(r) { onOpen(r.info.ticker) } }
 
         item {
@@ -159,7 +176,8 @@ private fun LoadStatus(state: UiState, onRetry: () -> Unit, onUseDemo: () -> Uni
                         }.getOrDefault(sc.generatedAt)
                         val c = sc.counts
                         Text("서버 전체 스캔 $at (${sc.asOf} 종가) · 30% 이상 급락 ${c["drop"] ?: 0} · 반등 초입 ${c["setup"] ?: 0} · " +
-                            "강 매수 ${c["strong"] ?: 0} · 매수 ${c["buy"] ?: 0} · 종목을 누르면 최신 시세로 다시 판정합니다",
+                            "강 매수 ${c["strong"] ?: 0} · 매수 ${c["buy"] ?: 0}" + (c["cond"]?.let { " · 조건검색 $it" } ?: "") +
+                            " · 종목을 누르면 최신 시세로 다시 판정합니다",
                             style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(top = 2.dp))
                     }
                 }
@@ -182,6 +200,7 @@ private fun PickCard(r: Pick, onClick: () -> Unit) {
                     Text(fmtPrice(r.close, m), fontWeight = FontWeight.Bold)
                     Text("${r.grade.label} · ${r.score.toInt()}점", fontWeight = FontWeight.Bold, color = gradeColor(r.grade),
                         style = MaterialTheme.typography.labelMedium)
+                    if (r.cond) Text("★ 조건검색 충족", fontWeight = FontWeight.Bold, color = CondColor, style = MaterialTheme.typography.labelSmall)
                 }
             }
             Spacer(Modifier.height(8.dp))

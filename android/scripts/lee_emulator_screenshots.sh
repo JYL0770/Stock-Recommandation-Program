@@ -23,6 +23,8 @@ shot 01b_kr_live_60s 35
 applog logcat_kr
 swipe; shot 01c_kr_scrolled 2
 launch --es region kr --es open FIRST;                  shot 02_kr_detail 15
+launch --es region kr --es open CONDFIRST;              shot 02c_kr_cond_detail 15
+swipe; swipe; swipe; shot 02d_kr_cond_detail_bottom 2
 swipe; shot 02b_kr_detail_scrolled 2
 
 # 2) 해외

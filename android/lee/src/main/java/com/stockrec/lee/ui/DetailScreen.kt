@@ -80,6 +80,8 @@ fun DetailScreen(r: LeeResult, contentPadding: PaddingValues) {
             Text("상승 전환 신호 ${r.nSignals}/${r.signals.size} · 유사도 ${r.score.toInt()}점", style = MaterialTheme.typography.bodyMedium)
         }
         Text(r.reason(), style = MaterialTheme.typography.bodySmall, color = gradeColor(r.grade), modifier = Modifier.padding(vertical = 6.dp))
+        if (r.condOk) Text("★ 조건검색 충족 (이격도 95 상향돌파 + 수급 + 거래대금·거래량)", color = CondColor, fontWeight = FontWeight.Bold,
+            style = MaterialTheme.typography.bodySmall)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             LabeledValue("고점 ${r.bars[r.peakIdx].date.toString().substring(5)}", fmtPrice(r.peak, m))
             LabeledValue("바닥 ${r.bars[r.troughIdx].date.toString().substring(5)}", fmtPrice(r.trough, m))
@@ -119,6 +121,10 @@ fun DetailScreen(r: LeeResult, contentPadding: PaddingValues) {
         CheckCard("② 보조지표 상승 전환 (4개 = 강 매수, 3개 = 매수)", r.signals)
         Spacer(Modifier.height(8.dp))
         ScoreCard(r)
+        if (r.cond.isNotEmpty()) {
+            Spacer(Modifier.height(8.dp))
+            CheckCard("④ 조건검색 ${if (r.condOk) "★ 충족" else "미충족"} — ${com.stockrec.core.lee.ConditionSearch.FORMULA}", r.cond)
+        }
         if (r.grade.isSell) {
             Spacer(Modifier.height(8.dp))
             CheckCard("매도 쪽: 급등 후 꺾임", r.sellSetup + r.sellSignals)

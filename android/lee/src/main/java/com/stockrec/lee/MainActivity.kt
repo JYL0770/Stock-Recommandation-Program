@@ -78,13 +78,14 @@ fun App(vm: MainViewModel, startTab: Tab, startOpen: String?) {
     // CI 스크린샷용: --es open FIRST → 목록 첫 종목(강 매수 > 매수 > 관심) 상세
     LaunchedEffect(state.picks) {
         if (openTicker == "FIRST") state.picks.firstOrNull()?.let { openTicker = it.info.ticker }
+        if (openTicker == "CONDFIRST") state.picks.firstOrNull { it.cond }?.let { openTicker = it.info.ticker }
     }
     // 서버 후보는 열 때 최신 시세를 받아 판정
     LaunchedEffect(openTicker, state.picks) {
-        openTicker?.takeIf { it != "FIRST" }?.let { vm.ensureDetail(it) }
+        openTicker?.takeIf { it != "FIRST" && it != "CONDFIRST" }?.let { vm.ensureDetail(it) }
     }
 
-    val opened = openTicker?.takeIf { it != "FIRST" && (vm.resultFor(it) != null || state.picks.any { p -> p.info.ticker == it }) }
+    val opened = openTicker?.takeIf { it != "FIRST" && it != "CONDFIRST" && (vm.resultFor(it) != null || state.picks.any { p -> p.info.ticker == it }) }
     val detail = opened?.let { vm.resultFor(it) }
     val openedPick = opened?.let { t -> state.picks.firstOrNull { it.info.ticker == t } }
     val inDetail = opened != null

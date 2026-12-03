@@ -46,6 +46,10 @@ class NaverClient(
         return out.distinctBy { it.ticker }.take(n)
     }
 
+    /** 투자자별 일별 순매수 수량 (최근 n일, 최신순) — m.stock.naver.com */
+    fun fetchInvestorTrend(ticker: String, n: Int = 10): List<InvestorDay> =
+        NaverParser.parseTrend(get("https://m.stock.naver.com/api/stock/$ticker/trend?pageSize=$n"))
+
     private fun get(url: String): String {
         val conn = URL(url).openConnection() as HttpURLConnection
         try {
@@ -63,7 +67,22 @@ class NaverClient(
     }
 }
 
+/** 하루 투자자별 순매수 수량 (주) */
+data class InvestorDay(val date: LocalDate, val foreign: Long, val organ: Long)
+
 object NaverParser {
+    /** [{"bizdate":"20261202","foreignerPureBuyQuant":"+1,255,230","organPureBuyQuant":"-73,179",...}] */
+    fun parseTrend(text: String): List<InvestorDay> {
+        val arr = runCatching { Json.parseToJsonElement(text) as? JsonArray }.getOrNull() ?: return emptyList()
+        fun num(o: JsonObject, k: String) = (o[k] as? JsonPrimitive)?.contentOrNull?.replace(",", "")?.replace("+", "")?.trim()?.toLongOrNull()
+        return arr.mapNotNull { e ->
+            val o = e as? JsonObject ?: return@mapNotNull null
+            val d = (o["bizdate"] as? JsonPrimitive)?.contentOrNull ?: return@mapNotNull null
+            val date = runCatching { LocalDate.parse(d, DateTimeFormatter.ofPattern("yyyyMMdd")) }.getOrNull() ?: return@mapNotNull null
+            InvestorDay(date, num(o, "foreignerPureBuyQuant") ?: 0, num(o, "organPureBuyQuant") ?: 0)
+        }.sortedByDescending { it.date }
+    }
+
     private val DATE = DateTimeFormatter.ofPattern("yyyyMMdd")
     private val ENCODING = Regex("""encoding="([^"]+)"""")
     private val CHARSET = Regex("""charset=([\w-]+)""", RegexOption.IGNORE_CASE)

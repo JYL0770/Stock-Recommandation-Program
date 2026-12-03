@@ -58,6 +58,22 @@ fun HelpScreen(contentPadding: PaddingValues) {
             style = MaterialTheme.typography.bodyMedium,
         )
 
+        SectionTitle("④ 조건검색 (국내)")
+        Text(
+            "조건식: B and C and D and (E or F) and G and H\n" +
+                "• B: 이격도(20) 1봉 연속상승 (오늘 > 어제)\n" +
+                "• C: 이격도(20) 95 상향돌파 (어제 95 미만 → 오늘 95 이상)\n" +
+                "• D: 종가 1,000원 이상\n" +
+                "• E: 최근 10일 중 5일 이상 외국인 순매수 (1주 이상)\n" +
+                "• F: 최근 10일 중 5일 이상 기관 순매수 (1주 이상)\n" +
+                "• G: 거래대금 500억원 ~ 1조원 (5만 ~ 100만 백만원)\n" +
+                "• H: 거래량 100만주 이상\n" +
+                "이격도(20) = 종가 ÷ 20일 이동평균 × 100. 수급은 네이버 증권 투자자별 매매동향, 거래대금은 종가 × 거래량으로 계산합니다.\n" +
+                "충족 종목은 추천 탭의 '★ 조건검색' 목록에 모이고, 강 매수·매수 목록에서도 맨 앞에 ★ 표시로 나옵니다. " +
+                "해외 종목은 수급 데이터가 없어 적용하지 않습니다.",
+            style = MaterialTheme.typography.bodyMedium,
+        )
+
         SectionTitle("등급")
         Text(
             "• 강 매수: ① 모두 + ② 4개 모두 + ③ 85점 이상\n" +

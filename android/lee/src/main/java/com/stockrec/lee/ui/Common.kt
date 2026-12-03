@@ -32,6 +32,8 @@ import java.util.Locale
 val UpColor = Color(0xFFE53935)
 val DownColor = Color(0xFF1E6FD9)
 val OkGreen = Color(0xFF2E7D32)
+/** 조건검색 충족 표시 */
+val CondColor = Color(0xFF8E24AA)
 
 private val Light = lightColorScheme(
     primary = Color(0xFF0E7C86), onPrimary = Color.White,

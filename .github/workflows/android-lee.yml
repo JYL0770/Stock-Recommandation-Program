@@ -23,13 +23,13 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
 
       - name: LEE 엔진 테스트
-        run: ./gradlew :core:test --tests "*LeeTest*" --stacktrace
+        run: ./gradlew :core:test --tests "*LeeTest*" --tests "*ConditionSearchTest*" --stacktrace
 
       - name: 스크린샷 6종목 판정 + 시총 상위 스캔 (실시세)
         continue-on-error: true
         env:
           NETWORK_TESTS: "1"
-        run: ./gradlew :core:test --tests "*LeeTest.liveSamples" --rerun-tasks -i | grep -E "LEE\||FAILED|AssertionError" || true
+        run: ./gradlew :core:test --tests "*LeeTest.liveSamples" --tests "*ConditionSearchTest.liveConditionSearch" --rerun-tasks -i | grep -E "LEE\||FAILED|AssertionError" || true
 
       - name: APK 빌드
         run: ./gradlew :lee:assembleRelease --stacktrace
