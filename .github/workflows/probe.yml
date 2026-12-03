@@ -1,0 +1,16 @@
+name: probe
+on:
+  push:
+    paths: [".github/workflows/probe.yml"]
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          UA="Mozilla/5.0 (Linux; Android 14) Mobile Safari/537.36"
+          for u in "https://m.stock.naver.com/api/stock/005930/trend?pageSize=10" \
+                   "https://m.stock.naver.com/api/stock/005930/investorTrend?pageSize=10" \
+                   "https://m.stock.naver.com/front-api/stock/005930/trend?pageSize=10"; do
+            echo "=== $u"; curl -s -A "$UA" -e https://m.stock.naver.com/ "$u" | head -c 1500; echo
+          done
+          echo "=== frgn"; curl -s -A "$UA" "https://finance.naver.com/item/frgn.naver?code=005930&page=1" | iconv -f euc-kr -t utf-8 | grep -E "tah p11|<td class=\"tc\"" | head -60
