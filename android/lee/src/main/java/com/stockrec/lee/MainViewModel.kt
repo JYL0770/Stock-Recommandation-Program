@@ -98,7 +98,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val repo = LeeRepository(app)
     private val symbolsMutex = Mutex()
 
-    private val _state = MutableStateFlow(UiState(settings = store.load()))
+    private val _state = MutableStateFlow(UiState(settings = store.load().copy(region = Region.KR, scope = Scope.ALL, source = DataSource.LIVE)))
     val state: StateFlow<UiState> = _state.asStateFlow()
 
     private var series: List<StockSeries> = emptyList()
@@ -112,8 +112,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     init {
         reload(force = false)
-        _state.update { st -> st.copy(myStocks = st.settings.myStocks.mapNotNull(::parseKey)) }
-        evaluateMyStocks()
     }
 
     fun resultFor(ticker: String): LeeResult? = _state.value.let { st ->
