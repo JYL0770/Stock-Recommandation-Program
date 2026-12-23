@@ -24,8 +24,10 @@ shot 01b_kr_live_60s 40
 applog logcat_kr
 swipe; shot 01c_kr_scrolled 2
 # 뒤로가기 확인: 스크롤한 목록에서 종목을 눌러 상세 → 뒤로 → 같은 스크롤 위치여야 함
-swipe; shot 01d_kr_before_open 2
-adb shell input tap $((W/2)) $((H/2)); shot 01e_kr_opened 8
+# '약 매수권' 필터를 고른 뒤 첫 카드를 눌러 상세 → 뒤로 (필터·스크롤이 그대로여야 함)
+adb shell input tap $((W*164/320)) $((H*249/640)); sleep 2
+adb shell input swipe $((W/2)) $((H*3/5)) $((W/2)) $((H*2/5)) 300; shot 01d_kr_before_open 2
+adb shell input tap $((W/2)) $((H*400/640)); shot 01e_kr_opened 8
 adb shell input keyevent 4; shot 01f_kr_after_back 3
 launch --es region kr --es open TREND_FIRST;            shot 02_kr_stock_detail 12
 
