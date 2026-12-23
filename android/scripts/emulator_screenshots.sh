@@ -23,6 +23,10 @@ shot 01a_kr_live_20s 20
 shot 01b_kr_live_60s 40
 applog logcat_kr
 swipe; shot 01c_kr_scrolled 2
+# 뒤로가기 확인: 스크롤한 목록에서 종목을 눌러 상세 → 뒤로 → 같은 스크롤 위치여야 함
+swipe; shot 01d_kr_before_open 2
+adb shell input tap $((W/2)) $((H/2)); shot 01e_kr_opened 8
+adb shell input keyevent 4; shot 01f_kr_after_back 3
 launch --es region kr --es open TREND_FIRST;            shot 02_kr_stock_detail 12
 
 # 2) 해외 실시간 (미국·핑크시트)

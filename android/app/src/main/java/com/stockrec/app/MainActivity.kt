@@ -29,6 +29,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
@@ -80,6 +81,7 @@ fun App(vm: MainViewModel, startTab: Tab, startOpen: String?) {
     val state by vm.state.collectAsStateWithLifecycle()
     var tab by rememberSaveable { mutableStateOf(startTab) }
     var openTicker by rememberSaveable { mutableStateOf(startOpen) }
+    val tabStates = rememberSaveableStateHolder()
     // 가격 표시: 해외 데이터면 달러 소수점
     PriceFormat.foreign = (state.loadedRegion ?: state.settings.region) == Region.US
 
@@ -160,35 +162,38 @@ fun App(vm: MainViewModel, startTab: Tab, startOpen: String?) {
             IndexDetailScreen(indexDetail, padding)
             return@Scaffold
         }
-        when (tab) {
-            Tab.RECOMMEND -> BuyZoneScreen(
-                state,
-                onRegion = { r -> vm.updateSettings { it.copy(region = r) } },
-                onOpen = { openTicker = it },
-                onRetry = { vm.reload(force = true) },
-                onUseDemo = { vm.updateSettings { it.copy(source = DataSource.DEMO) } },
-                contentPadding = padding,
-            )
-            Tab.MY -> MyStockScreen(
-                state,
-                onLoadSymbols = vm::loadSymbols,
-                search = { q -> vm.searchSymbols(q) },
-                onAdd = vm::addMyStock,
-                onRemove = vm::removeMyStock,
-                onRefresh = { vm.evaluateMyStocks() },
-                onOpen = { openTicker = it },
-                contentPadding = padding,
-            )
-            Tab.SETTINGS -> SettingsScreen(
-                state.settings,
-                needsReload = vm.needsReload() && !state.loading,
-                loading = state.loading,
-                onChange = vm::updateSettings,
-                onApplyUniverse = vm::applyUniverse,
-                onRefresh = { vm.reload(force = true) },
-                contentPadding = padding,
-            )
-            Tab.HELP -> HelpScreen(padding)
+        // 탭별 화면 상태(목록 스크롤 위치·선택한 필터 등)를 상세 화면에 다녀와도 그대로 유지
+        tabStates.SaveableStateProvider(tab.name) {
+            when (tab) {
+                Tab.RECOMMEND -> BuyZoneScreen(
+                    state,
+                    onRegion = { r -> vm.updateSettings { it.copy(region = r) } },
+                    onOpen = { openTicker = it },
+                    onRetry = { vm.reload(force = true) },
+                    onUseDemo = { vm.updateSettings { it.copy(source = DataSource.DEMO) } },
+                    contentPadding = padding,
+                )
+                Tab.MY -> MyStockScreen(
+                    state,
+                    onLoadSymbols = vm::loadSymbols,
+                    search = { q -> vm.searchSymbols(q) },
+                    onAdd = vm::addMyStock,
+                    onRemove = vm::removeMyStock,
+                    onRefresh = { vm.evaluateMyStocks() },
+                    onOpen = { openTicker = it },
+                    contentPadding = padding,
+                )
+                Tab.SETTINGS -> SettingsScreen(
+                    state.settings,
+                    needsReload = vm.needsReload() && !state.loading,
+                    loading = state.loading,
+                    onChange = vm::updateSettings,
+                    onApplyUniverse = vm::applyUniverse,
+                    onRefresh = { vm.reload(force = true) },
+                    contentPadding = padding,
+                )
+                Tab.HELP -> HelpScreen(padding)
+            }
         }
     }
 }
